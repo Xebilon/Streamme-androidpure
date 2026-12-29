@@ -1,18 +1,23 @@
 <div align="center">
 
-<img src="docs/screenshots/login.jpg" alt="StreamMe sign-in screen" width="260">
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="StreamMe" width="110">
 
 # StreamMe
 
 **Your world. Your next obsession.**
 
-A fast, good-looking IPTV player for Android phones, tablets and TV boxes, and for the desktop browser.<br>
-It works with any provider that uses the **Xtream Codes API**, or with a plain **M3U playlist**.
+A free IPTV player for **Android TV boxes, Google TV and Fire TV**, **phones and tablets**, **LG TVs** and the **desktop browser**.<br>
+Bring your own **Xtream Codes** subscription or **M3U playlist**, and StreamMe turns it into a tidy library with a proper TV guide.
 
 [![Build](https://github.com/Xebilon/reelbox-android/actions/workflows/build.yml/badge.svg)](https://github.com/Xebilon/reelbox-android/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/Xebilon/reelbox-android?label=download&display_name=release&color=ef2d56)](https://github.com/Xebilon/reelbox-android/releases/latest)
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3ddc84)
 ![Android TV](https://img.shields.io/badge/Android%20TV-ready-555)
+[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
+
+**[Download for Android](https://github.com/Xebilon/reelbox-android/releases/latest)** · **[StreamMe for LG TVs](https://github.com/Xebilon/streamme-lg)** · [What's new](CHANGELOG.md) · [Report a problem](https://github.com/Xebilon/reelbox-android/issues)
+
+<img src="docs/screenshots/home.jpg" alt="StreamMe's Home on a TV" width="860">
 
 </div>
 
@@ -20,41 +25,93 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 > **StreamMe is a player only.** It has no channels, films, series, playlists or guides of its own. It doesn't host, sell, link to or recommend any content or provider, and it isn't linked to any provider.
 > You sign in with a subscription or playlist you already have. Only play content you have the right to watch, and follow the law where you live. See the [Terms of use](TERMS.md).
 
----
+## Highlights
+
+- **Made for the remote.** Big, clear pages that work with the arrows, OK and Back, a narrow menu, and Settings with its sections on the left. On phones and tablets it's made for touch.
+- **One card per title, one row per channel.** The same film or channel in different languages and qualities becomes one, with its versions to choose from. If one doesn't play, StreamMe switches to the next by itself.
+- **Live TV that goes back.** On channels your provider records: *Start over*, a *Catch-up* list, and the **live TV bar**, where you drag back through the programme that's on.
+- **A real TV guide.** A grid or a list, now and next everywhere, reminders, search in the guide, and your own XMLTV guides for channels your provider has none for.
+- **Plays almost anything.** ExoPlayer with FFmpeg sound, and VLC as a backup engine: Dolby, DTS, TrueHD, MKV, AVI and more. It matches the screen's frame rate and can pass Dolby and DTS to a soundbar.
+- **Records, and shows four channels at once** *(beta, Android)*: recordings go on the box or a USB drive, and multi-view shows two to four channels at once.
+- **Finds subtitles** on SubDL and OpenSubtitles with your own free accounts *(beta)*.
+- **Set it up your way.** Profiles, kids profiles and a parental PIN, themes, and a switch for every feature.
+- **Private.** No accounts, no ads, no analytics, no tracking. Your sign-in stays on the device.
+- **Free and open source** under the GPL-3.0.
 
 ## Contents
 
 - [Screenshots](#screenshots)
-- [Features](#features)
-- [Works with any provider](#works-with-any-provider)
 - [Install](#install)
 - [First start](#first-start)
+- [All features](#all-features)
+- [Works with any provider](#works-with-any-provider)
 - [Remote control and touch](#remote-control-and-touch)
 - [Settings](#settings)
-- [Versions](#versions)
 - [Privacy](#privacy)
-- [Terms of use and licence](#terms-of-use-and-licence)
 - [Known bugs and beta features](#known-bugs-and-beta-features)
 - [Troubleshooting](#troubleshooting)
+- [Versions](#versions)
+- [Terms of use and licence](#terms-of-use-and-licence)
 - [Desktop version](#desktop-version)
 - [Building from source](#building-from-source)
-- [How it is built](#how-it-is-built)
+- [Project layout](#project-layout)
 
 ## Screenshots
 
-| Home | Details |
+| A film's or series' page | Live TV |
 |---|---|
-| ![Home with a featured title and Continue watching](docs/screenshots/home.jpg) | ![Series details with seasons and episodes](docs/screenshots/details.jpg) |
-| **TV Guide** | **Live TV** |
-| ![TV Guide grid with programmes and recordings](docs/screenshots/guide.jpg) | ![Live TV with channel list, now and next](docs/screenshots/live.jpg) |
+| ![A series page with seasons and episodes, filling the screen on a TV](docs/screenshots/details.jpg) | ![Live TV: the channel list with catch-up marks, and the channel's programmes beside it](docs/screenshots/live.jpg) |
+| **TV Guide** | **Settings** |
+| ![The TV Guide grid](docs/screenshots/guide.jpg) | ![Settings on a TV: sections on the left, the one you're in on the right](docs/screenshots/settings.jpg) |
+| **The live TV bar** | **Multi-view** |
+| ![The player on a channel with catch-up: the bar is the programme that's on, with the time and programme of the spot you move to](docs/screenshots/livebar.jpg) | ![Four channels at once](docs/screenshots/multiview.jpg) |
 
-<p align="center"><img src="docs/screenshots/phone.jpg" alt="StreamMe on a phone" width="240">&nbsp;&nbsp;<img src="docs/screenshots/phone-panel.jpg" alt="The profile panel on a phone" width="240">&nbsp;&nbsp;<img src="docs/screenshots/phone-features.jpg" alt="Settings → Features on a phone: a switch for every feature" width="240"><br><sub>On a phone: bottom tabs, your profile as the last tab, and a switch for every feature</sub></p>
+<p align="center"><img src="docs/screenshots/phone.jpg" alt="Home on a phone" width="240">&nbsp;&nbsp;<img src="docs/screenshots/phone-live.jpg" alt="Live TV on a phone" width="240">&nbsp;&nbsp;<img src="docs/screenshots/phone-features.jpg" alt="Settings → Features on a phone: a switch for every feature" width="240"><br><sub>On a phone: Home, Live TV, and a switch for every feature</sub></p>
 
-<sub>Screenshots use a demo server with made-up titles and channel names.</sub>
+<sub>Screenshots use a demo server with made-up titles and channel names. The picture in the player is a test pattern.</sub>
 
-## Features
+## Install
 
-### Make it yours
+Download the newest `StreamMe-<version>.apk` from **[Releases](https://github.com/Xebilon/reelbox-android/releases/latest)**. Every release lists what's new.
+
+**Android TV, Google TV or Fire TV**
+1. Install the free **Downloader** app on the box (from the Play Store or Amazon Appstore).
+2. Enter the APK's download link from the Releases page and install it.
+3. If asked, allow installs from Downloader: *Settings → Device Preferences → Security → Unknown sources* (Android TV) or *Settings → My Fire TV → Developer options → Install unknown apps* (Fire TV).
+
+You can also copy the APK to the box with a USB stick or an app such as *Send Files to TV*.
+
+**Phone or tablet**
+1. Open the Releases page on the device and download the APK.
+2. Open it. When Android asks, allow your browser to *install unknown apps*.
+
+**LG TV (webOS 4.0 and newer):** see **[StreamMe for LG TVs](https://github.com/Xebilon/streamme-lg)** and its step-by-step install guide.
+
+**Computer:** see [Desktop version](#desktop-version).
+
+**Updating:** the app checks for a new version every time you open it and shows what's new, with *Install now* or *Later*. You can also use Settings → App → *Check for updates*. A new version installs over the old one and keeps your sign-in, lists and history. The full history is in [CHANGELOG.md](CHANGELOG.md).
+
+## First start
+
+1. The first time, StreamMe says what it is: a player only, with no content of its own. Press *I understand* (or *Read the terms* first).
+2. Enter the **server address**, **username** and **password** from your provider.<br>
+   Tip: you can paste your full playlist link (the one with `get.php?username=…`) into *Server*, and the rest fills in by itself.
+3. The first sign-in builds your library. Big libraries (50,000+ titles) take a few seconds. After that the app opens straight away and refreshes in the background.
+4. With a very big channel list, the app asks once which countries you watch.
+5. A short tour shows where things are. You can take it again from Settings → App.
+6. Optional: in **Settings → Films and series**, choose your preferred language and quality, and whether the app should ask or just play.
+
+**On a TV box:** a box you can write in is first just selected. Press **OK** on it to type, in a small window with the keyboard (the keyboard's *Next* goes on to the next box). Or skip typing with the remote: choose *Set up from your phone* on the sign-in screen and sign in on your phone.
+
+**Where things are:** Settings is the gear at the bottom of the menu on the left (on a phone held upright, the gear at the top). Your profile is the last tab at the bottom on a phone, and the round button at the top right everywhere else. It opens a panel with your profiles, account and Downloads, and Settings too. On a TV, a film's or series' page and Settings fill the screen, and Back takes you back to where you were.
+
+## All features
+
+Tap a group to open it.
+
+<details>
+<summary><b>Make it yours</b></summary>
+
 - **Every feature has its own switch** (Settings → Features). If something doesn't work on your device or with your provider, turn that one feature off and the rest of StreamMe keeps working. A *Show me* button takes you to each feature.
 - **Settings in sections:** Player, picture and sound · Live TV and guide · Films and series · Home and search · Downloads and data · Profiles and parental lock · Features · App.
 - **Picture on screen:** Fit, Zoom, Stretch, or a forced 16:9 or 4:3 shape for channels that send the wrong one. Change it in the player and it's remembered for that channel, film or series.
@@ -63,7 +120,11 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - **Themes:** Dark, **True black** (for OLED screens) or **Light**, with one of 8 colours. Each profile keeps its own, and StreamMe makes sure the colour stands out and button text stays readable.
 - **Report a problem** (Settings → App) opens a GitHub issue with the diagnostics filled in. On a TV it shows a QR code for your phone.
 
-### A tidy library
+</details>
+
+<details>
+<summary><b>A tidy library</b></summary>
+
 - **One card per title.** The same film in several languages or qualities becomes one card. The app groups versions by their TMDB ID first and by cleaned-up title and year second, so a Swedish and an English upload of the same film end up together, and two different films with the same name stay apart.
 - **Full names kept.** When you press Play you choose the version, and each one shows the provider's full name with badges such as *4K*, *Swedish speech*, *Swedish subtitles*, *Cinema recording* or *Netflix*. You can also play your preferred version straight away.
 - **Fix it yourself.** If two titles were joined by mistake, press *Not the same movie?*. If one was missed, press *Same movie as…*.
@@ -71,16 +132,24 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - **Collections and "More like this".** Film series (*Alien*, *Toy Story*…) get their own row, in order. *More like this* uses genres, categories and year, and shows something different each time.
 - **People.** Details pages show *More with…* rows for the director and the cast, and search finds titles by actor or director.
 
-### Finding something to watch
+</details>
+
+<details>
+<summary><b>Finding something to watch</b></summary>
+
 - **Customize Home:** hide rows or change their order, for each profile.
 - Home with a rotating banner, **Continue watching** (including the next episode), **On now**, **Because you watched…**, **New episodes**, **Top rated**, **From Netflix / Disney+ / Apple TV+…** and genre rows.
 - **Advanced filters** on Movies and Series: **genre** (pick several, or rule one out), **released** (a quick span like *1980s* or *last 2 years*, or any years *from* and *to*), **length**, **with an actor or director**, language (Swedish speech, Swedish subtitles, Nordic, English), quality, rating, streaming service and *not watched yet*. They use each title's own details at your provider (what a film's page shows), not the names of its categories. Series have them in the list; for films StreamMe looks them up in the background, the films on the page you're on first, and keeps them on the device.
-- **Ask StreamMe:** say or type what you'd like to watch, like *"a funny film from the 90s"*, *"films like Alien"*, *"with Tom Cruise"*, *"by Ridley Scott"*, *"thrillers between 1985 and 1995"*, *"short comedies"* or *"films about sharks"*, then narrow it down: *only series*, *newer*, *something else*, *not scary*. *Like* a title finds titles with the same genres first (it looks the title up if it has to), then the same director and actors, about the same years. It understands genres, moods, years and spans, languages, ratings, length, people, story words and titles in your library. No AI and nothing sent anywhere.
+- **Ask StreamMe:** say or type what you'd like to watch, like *"a funny film from the 90s"*, *"films like Alien"*, *"with Tom Cruise"*, *"by Ridley Scott"*, *"thrillers between 1985 and 1995"*, *"short comedies"* or *"films about sharks"*, then narrow it down: *only series*, *newer*, *something else*, *not scary*. *Like* a title finds titles with the same genres first (it looks the title up if it has to), then the same director and actors, about the same years. It understands genres, moods, years and spans, languages, ratings, length, people, story words and titles in your library. It all happens on the device, and nothing is sent anywhere.
 - **Surprise me** picks a well-rated title you haven't seen, leaning towards the genres you watch most.
 - **Search** that tolerates typos and spaces (*tv4* finds both *TV4* and *TV 4*), remembers recent searches, matches original titles and supports **voice search** on remotes with a microphone. It also finds **programmes in the TV guide** of your channels.
 - Hold or right-click any poster for **My List**, **Mark as watched**, **Hide this title** and more.
 
-### Live TV
+</details>
+
+<details>
+<summary><b>Live TV</b></summary>
+
 - **One row per channel:** "TV 6", "TV 6 HD" and "TV 6 HEVC" become one row that plays the best version (HEVC first on devices that decode it in hardware). Pick another version from the channel's menu, and StreamMe remembers it.
 - **A guide for every version:** a version without guide info uses the guide of whichever other version really has listings, in the channel list, the TV guide and the player. StreamMe remembers which version worked, and the version list shows which ones have their own guide.
 - **Your own guide (XMLTV)** as a backup (off unless you turn it on): for channels where your provider has no guide, or ones you pick. Up to five guide addresses: a channel takes its guide from the first one that has it. A setup guide walks you through it; StreamMe matches your channels, keeps two days and updates it daily.
@@ -100,7 +169,11 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - **Choose your countries:** with a big provider (tens of thousands of channels), pick the countries you watch once, and the rest stays out of Live TV, the guide and search. The app reads countries from category names such as "SWEDEN HD", "UK | News" or "|DE| Sport", and from channel names such as "SWE| TV4".
 - Categories with search, country groups, pins and hidden categories.
 
-### A proper player
+</details>
+
+<details>
+<summary><b>A proper player</b></summary>
+
 - **Switches version by itself** when a channel or film won't play: a clear error switches at once, no picture switches after 5, 8 or 15 seconds (you choose *Quick*, *Normal* or *Patient*), and a freeze gets one reconnect first. A short message says which version it switched to.
 - **Pictures while you drag** the bar (films, episodes and live TV with catch-up): a small picture of that spot, on accounts that allow two or more streams at once (it uses a second one). Downloads always get them.
 - **Subtitles from the internet** (off unless you turn it on): *Find subtitles* in the player's subtitle menu looks on **SubDL**, then **OpenSubtitles** if SubDL has nothing, in your languages, for films and episodes. You add your own free accounts in Settings; StreamMe has none there. The right episode is picked out of a season's pack.
@@ -120,12 +193,20 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - **Even sound between channels** and a **night mode** (off unless you turn them on): quiet channels come up and loud ones come down.
 - **Sound with the screen off** (off unless you turn it on): the sound keeps playing with the screen off or in another app, with lock-screen and Bluetooth headphone controls.
 
-### Downloads (phones and tablets)
+</details>
+
+<details>
+<summary><b>Downloads (phones and tablets)</b></summary>
+
 - Save films and episodes to watch without a connection, with progress on a Downloads page and in Android's notifications.
 - One download at a time, because most accounts allow one stream. Wi-Fi only unless you allow mobile data.
 - A downloaded title plays from the file, even when you start it from its normal page.
 
-### Phones, tablets and TVs together
+</details>
+
+<details>
+<summary><b>Phones, tablets and TVs together</b></summary>
+
 - **Play on your TV:** send what you're watching on your phone to StreamMe on an Android TV box on the same home network, and carry on there. The first time, you type a 4-digit code the TV shows.
 - **Continue watching on the TV home screen:** films and episodes you stopped part of the way through show in the Android TV / Google TV home screen's row and open where you left off.
 - **Set up a TV from your phone:** on the TV, choose *Set up from your phone*. It shows a QR code and a code. Scan it with the phone, sign in there, or send your profiles, My List and settings from StreamMe on the phone. Only over your home network, and the TV stops listening when it's done.
@@ -136,7 +217,11 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - **App shortcuts:** hold the StreamMe icon for Search, Live TV, TV Guide and your last channel.
 - **Offline notice:** when the network is gone, StreamMe says so and points you to your downloads.
 
-### For the whole household
+</details>
+
+<details>
+<summary><b>For the whole household</b></summary>
+
 - **Profiles** with their own My List, history and categories. **Kids profiles** show children's categories only; you can choose exactly which, and settings in a kids profile need your PIN.
 - **Parental PIN** for adult and other locked categories. Adult categories are found automatically.
 - **New-episode notifications** for series you follow or have watched.
@@ -144,14 +229,26 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - The interface is in **English**. Dates and times follow your device's region (a 24-hour clock in Sweden), and StreamMe still understands Swedish in your provider's lists, such as *Svenskt tal* or a *Komedi* category.
 - **Text size** for TV screens across the room.
 
-### Light on data
+</details>
+
+<details>
+<summary><b>Light on data</b></summary>
+
 - Posters and backgrounds load in the size each spot needs, not the full-size originals many providers link to.
 - **Mobile data saver:** on mobile data, Full HD comes before 4K, you're asked before a 4K film, and pictures get smaller still.
 
-### Fast with big libraries
+</details>
+
+<details>
+<summary><b>Fast with big libraries</b></summary>
+
 - Tested with 18,000+ channels and 50,000 films and series. Worked-out titles are saved with the library, so the app opens quickly, and background updates run in small steps so the screen never freezes.
 
-### Built for real-world providers
+</details>
+
+<details>
+<summary><b>Built for real-world providers</b></summary>
+
 - **Backup server addresses:** if the main address stops answering, the app switches by itself.
 - **One stream at a time:** on accounts with a single connection, the app closes the old stream before opening the next, so zapping does not trigger "too many connections".
 - A clear message when your account is busy on another device, and a note a few days before your subscription ends.
@@ -160,6 +257,8 @@ It works with any provider that uses the **Xtream Codes API**, or with a plain *
 - **Updates from inside the app:** it checks every time you open it and shows what's new before you install.
 - **The library refreshes by itself** every 1, 3 (the default), 6 or 12 hours, or only when you ask. Never while you're watching, and on mobile data only without the data saver.
 - **Copy diagnostics:** a short report for when something doesn't work, without passwords, user names or server addresses.
+
+</details>
 
 ## Works with any provider
 
@@ -175,42 +274,6 @@ Providers fill in the Xtream API in very different ways. StreamMe reads what is 
 | Missing fields | Everything is optional. Missing posters, plots or guides simply aren't shown. |
 
 Plain M3U playlists work too (*Open an M3U file* on the sign-in screen). Categories come from the playlist's groups.
-
-## Install
-
-Every change to `main` builds a new APK automatically.
-Download the newest `StreamMe-<version>.apk` (for example `StreamMe-2.0.apk`) from **[Releases](https://github.com/Xebilon/reelbox-android/releases/latest)**.
-
-**Phone or tablet**
-1. Open the Releases page on the device and download the APK.
-2. Open it. When Android asks, allow your browser to *install unknown apps*.
-
-**Android TV, Google TV or Fire TV**
-1. Install the free **Downloader** app on the box (from the Play Store or Amazon Appstore).
-2. Enter the APK's download link from the Releases page and install it.
-3. If asked, allow installs from Downloader: *Settings → Device Preferences → Security → Unknown sources* (Android TV) or *Settings → My Fire TV → Developer options → Install unknown apps* (Fire TV).
-
-You can also copy the APK to the box with a USB stick or an app such as *Send Files to TV*.
-
-**Updating:** the app checks for a new version every time you open it and shows what's new, with *Install now* or *Later*. You can also use Settings → App → *Check for updates*. A new version installs over the old one and keeps your sign-in, lists and history.
-
-**What's new:** every release lists its changes, and the full history is in [CHANGELOG.md](CHANGELOG.md).
-
-## First start
-
-1. The first time, StreamMe says what it is: a player only, with no content of its own. Press *I understand* (or *Read the terms* first).
-2. Enter the **server address**, **username** and **password** from your provider.<br>
-   Tip: you can paste your full playlist link (the one with `get.php?username=…`) into *Server*, and the rest fills in by itself.
-3. The first sign-in builds your library. Big libraries (50,000+ titles) take a few seconds. After that the app opens straight away and refreshes in the background.
-4. With a very big channel list, the app asks once which countries you watch.
-5. A short tour shows where things are. You can take it again from Settings → App.
-6. Optional: in **Settings → Films and series**, choose your preferred language and quality, and whether the app should ask or just play.
-
-**On a TV box:** a box you can write in is first just selected; press **OK** on it to type, in a small window with the keyboard (the keyboard's *Next* goes on to the next box). Or skip typing with the remote: choose *Set up from your phone* on the sign-in screen and sign in on your phone.
-
-**Where things are:** Settings is the gear at the bottom of the menu on the left (on a phone held upright, the gear at the top). Your profile is the last tab at the bottom on a phone, and the round button at the top right everywhere else: it opens a panel with your profiles, account and Downloads, and Settings too.
-
-**On a TV** (2.4): a film's or series' page fills the screen, and so does Settings, with its sections on the left and the one you're in on the right. Back takes you back to where you were. The menu on the left stays a narrow strip of icons, and the one you're on shows its name.
 
 ## Remote control and touch
 
@@ -231,6 +294,9 @@ You can also copy the APK to the box with a USB stick or an app such as *Send Fi
 | Live TV | 0–9 | Jump to a channel number |
 | Live TV | Last / Recall | Back to the previous channel |
 | Live TV | Guide / Info | Channel list / now and next |
+| Live TV, on the bar (channels with catch-up) | ← / → | Back / forward in the programme; it plays from there a second later, and the end of the bar is live. On a TV box, press → for the controls, then ↑ to the bar |
+| Live TV with catch-up | ⏪ / ⏩ | Back / forward along the bar |
+| Multi-view | ↑ ↓ ← → / OK / Back | Move the frame (that picture has the sound) / watch it on its own, change or remove it / close |
 
 **Touch:** tap to show the controls, double-tap left or right to skip, swipe on the left half for brightness and on the right half for volume. Long-press a poster or a channel for its menu. The lock button in the player locks the screen; hold the lock to unlock.
 
@@ -240,18 +306,14 @@ Settings open from the gear in the menu on the left (on a phone, at the top), or
 
 | Section | What you can change |
 |---|---|
-| Player, picture and sound | Picture on screen (fit, zoom, stretch, 16:9, 4:3) and whether it's remembered per title; Play on your TV; switching version by itself and how quickly (Quick, Normal, Patient); skip intro; pause live TV; frame rate matching; subtitle size and background; remembered languages; Dolby/DTS passthrough; sound with the screen off; and the buttons in the player (next episode, picture-in-picture, Cast, gestures, touch lock, sleep timer, speed, sync, stream info) |
-| Live TV and guide | Stream format (automatic, HLS or MPEG-TS); channel countries; channel versions (automatic, HD first, HEVC first, or off); your channel lists; channel numbers; the TV guide, start over and reminders |
+| Player, picture and sound | Picture on screen (fit, zoom, stretch, 16:9, 4:3) and whether it's remembered per title; subtitle size and background, and subtitles from the internet; remembered languages; Dolby/DTS passthrough; frame rate matching; switching version by itself and how quickly (Quick, Normal, Patient); skip intro; pause live TV; the live TV bar and pictures while you drag; multi-view; Play on your TV; sound with the screen off; and the buttons in the player (next episode, picture-in-picture, Cast, gestures, touch lock, sleep timer, speed, sync, stream info) |
+| Live TV and guide | Stream format (automatic, HLS or MPEG-TS); channel countries; channel versions (automatic, HD first, HEVC first, or off); your channel lists; channel numbers; the TV guide, start over and reminders; your own guides (XMLTV); recordings; a second provider |
 | Films and series | Ask or play your preferred version; preferred language and quality; one card per title; hidden titles; More like this; badges; new-episode alerts |
 | Home and search | Home rows; featured banner; follow what you're on; Surprise me; voice search; programmes in search; where StreamMe starts |
 | Downloads and data | Downloads and whether they may use mobile data; how often the library refreshes (off, 1, 3, 6 or 12 hours); mobile data saver; storage used, and clearing the picture cache |
 | Profiles and parental lock | Sync through your own WebDAV; manage profiles; what kids profiles show; set, change or remove the PIN |
 | Features | A switch for every feature, with *Show me*, *Beta* tags, *Turn off all beta features* and *Turn everything back to normal* |
 | App | Theme (Dark, True black, Light) and colour; text size; dim the screen on menus (TV); start with the TV box; home-screen widget; updates; report a problem; secure connection; backup server addresses; set up a TV / copy from a phone; backup and restore; watch history; diagnostics; About StreamMe |
-
-## Versions
-
-StreamMe has version numbers: **2.3** is the current version. Smaller updates are **2.1**, **2.2** and so on, and bug fixes get a letter, like **2.1a**. Every build also has a build number that goes up by one; it's shown in brackets in Settings → App and in each release.
 
 ## Privacy
 
@@ -270,41 +332,13 @@ StreamMe has version numbers: **2.3** is the current version. Smaller updates ar
 - **Report a problem** only opens a page on GitHub with the diagnostics filled in; nothing is sent until you send it yourself.
 - *Copy diagnostics* only copies text to your clipboard. Nothing is sent anywhere, and stream links lose their user name, password and server address.
 
-## Terms of use and licence
-
-Using StreamMe means accepting its **[Terms of use](TERMS.md)**. In short:
-
-- StreamMe is a player only. It has no content of its own, and it doesn't host, sell, link to or recommend any content or provider.
-- You bring your own subscription or playlist, and you're responsible for having the right to watch what you play.
-- It's free and comes as it is, without any warranty.
-
-The app shows a short notice once on each device before you sign in (and once to everyone who updates to 2.1a). *Terms of use*, *Privacy* and *Open-source licences* are in **Settings → App → About**.
-
-**Licence.** StreamMe is free software under the [GNU General Public License version 3](LICENSE). You may use, study, share and change it. If you share a changed version, it has to stay under the same licence, with its source code. The FFmpeg decoder StreamMe uses is under the same licence.
-
-**Additional permission (GPL section 7).** You may combine StreamMe with the Google Play services libraries it uses for casting (`com.google.android.gms`) and share the result, even though those libraries are not under the GPL.
-
-**Open-source parts**
-
-| Part | Licence |
-|---|---|
-| AndroidX Media3 (ExoPlayer) and other AndroidX libraries | Apache 2.0 |
-| Jellyfin Media3 FFmpeg decoder, with FFmpeg | GPL 3.0 (FFmpeg: LGPL 2.1 or later) |
-| libVLC (VideoLAN) | LGPL 2.1 or later |
-| ZXing | Apache 2.0 |
-| hls.js, mpegts.js | Apache 2.0 |
-| qrcode-generator | MIT |
-| Google Play services (Cast) | Google's own terms |
-
-**In this repository**, issues, pull requests and discussions that name, link to or recommend providers, playlists or other sources are closed. Screenshots and examples only use made-up titles.
-
 ## Known bugs and beta features
 
-StreamMe is tested a lot, but not on every device. This list shows what's known to be wrong right now, what you can do until it's fixed, and which features are still new enough to count as beta. Found something else? [Open an issue](https://github.com/Xebilon/reelbox-android/issues) and add *Copy diagnostics* (Settings → App).
+StreamMe is tested a lot, but not on every device. This list shows what's known to be wrong right now, what you can do until it's fixed, and which features are still new enough to count as beta. Found something else? [Open an issue](https://github.com/Xebilon/reelbox-android/issues) (Settings → App → *Report a problem* fills in the diagnostics for you).
 
 ### Known bugs
 
-None known right now. Fixed in 2.3: on an Android TV box, OK in the search box didn't open the keyboard. (The remote-control problems found while testing 2.2 on a TV were fixed in 2.2a.)
+None known right now. Fixed in 3.0a: your own guide (XMLTV) was read and matched, but its programmes didn't show in the channel list and the TV guide.
 
 ### Beta features
 
@@ -333,6 +367,8 @@ New in 2.2, still beta:
 | **Advanced filters** | Each film's own genres are looked up from its details in the background, the films on the page you're on first. Until a film's are known, a genre filter leaves it out (the panel says how many are known so far). | Turn off *Genre filter*. |
 | **Ask StreamMe** | It understands set words and phrases in English, not everything; it says when it doesn't. People, length and story words only work for films whose details StreamMe has looked up so far. | Turn off *Ask StreamMe*. |
 
+Older, still beta:
+
 | Feature | Where it may go wrong | If it does |
 |---|---|---|
 | **Cast to a Chromecast** | Not yet tried with a real Chromecast. Some files can't be cast (a Chromecast doesn't play AVI, and most can't play MKV), and StreamMe says so. | Turn off *Cast to a Chromecast* to hide the button. |
@@ -347,7 +383,6 @@ New in 2.2, still beta:
 | **Dim the screen on menus** (new in 2.1, TV boxes) | Android TV boxes usually have their own screensaver too. | Turn it off. |
 | **Start with the TV box** (new in 2.1, off unless you turn it on) | Android 10 and newer need *Display over other apps*, which some boxes (many Google TV devices) don't let you turn on. StreamMe says so. | Turn it off. |
 | **Home-screen widget** (new in 2.1, phones and tablets) | Home-screen apps show widgets a little differently; it updates when you leave StreamMe. | Remove it from the home screen, or turn off *Home-screen widget*. |
-| **[StreamMe for LG TVs](https://github.com/Xebilon/streamme-lg)** | A separate app, first released with 2.0 and not yet confirmed on a real LG TV. | See its own page for its known bugs. |
 
 ## Troubleshooting
 
@@ -402,7 +437,7 @@ Turn off *Dolby and DTS passthrough* in Settings → Player, picture and sound. 
 <details>
 <summary><b>The TV Guide is empty for some channels</b></summary>
 
-The guide comes from your provider. Channels without guide data show *No programme info*, and can still be watched.
+The guide comes from your provider. Channels without guide data show *No programme info*, and can still be watched. To fill them in, add your own guide (XMLTV) in Settings → Live TV and guide: it's used for every channel your provider has nothing for. If a channel isn't matched, pick its guide from the channel's menu (*Guide*). Update to 3.0a or newer: before that, your own guide was read but didn't show in every place.
 </details>
 
 <details>
@@ -418,6 +453,18 @@ Downloads use Wi-Fi unless you allow mobile data in Settings → Downloads and d
 </details>
 
 <details>
+<summary><b>A picture in multi-view won't play</b></summary>
+
+Each picture is its own stream, so your account has to allow that many at once (a second provider's streams count too). Some TV boxes can't decode four videos at once either. Use fewer pictures.
+</details>
+
+<details>
+<summary><b>A recording didn't start or stopped</b></summary>
+
+The box has to be on (standby is fine). On a channel without catch-up the stream is saved while it's on, so with an account that allows one stream, watching something else at the same time can stop it. On a channel with catch-up it's copied after the programme has ended, and it waits while you watch.
+</details>
+
+<details>
 <summary><b>Something else doesn't work</b></summary>
 
 Open Settings → App → *Copy diagnostics* and send the report along with a description or a screenshot.
@@ -428,6 +475,38 @@ Open Settings → App → *Copy diagnostics* and send the report along with a de
 
 The app allows remote debugging of its web page. Connect the device with USB debugging on, open `chrome://inspect` in Chrome on a computer and choose *StreamMe*.
 </details>
+
+## Versions
+
+StreamMe has version numbers: **3.0a** is the current version. A new main version is **3.0**, smaller updates are **3.1**, **3.2** and so on, and bug fixes get a letter, like **3.0a**. Every build also has a build number that goes up by one; it's shown in brackets in Settings → App and in each release.
+
+## Terms of use and licence
+
+Using StreamMe means accepting its **[Terms of use](TERMS.md)**. In short:
+
+- StreamMe is a player only. It has no content of its own, and it doesn't host, sell, link to or recommend any content or provider.
+- You bring your own subscription or playlist, and you're responsible for having the right to watch what you play.
+- It's free and comes as it is, without any warranty.
+
+The app shows a short notice once on each device before you sign in, and once more whenever the terms change (most recently in 3.0). *Terms of use*, *Privacy* and *Open-source licences* are in **Settings → App → About**.
+
+**Licence.** StreamMe is free software under the [GNU General Public License version 3](LICENSE). You may use, study, share and change it. If you share a changed version, it has to stay under the same licence, with its source code. The FFmpeg decoder StreamMe uses is under the same licence.
+
+**Additional permission (GPL section 7).** You may combine StreamMe with the Google Play services libraries it uses for casting (`com.google.android.gms`) and share the result, even though those libraries are not under the GPL.
+
+**Open-source parts**
+
+| Part | Licence |
+|---|---|
+| AndroidX Media3 (ExoPlayer) and other AndroidX libraries | Apache 2.0 |
+| Jellyfin Media3 FFmpeg decoder, with FFmpeg | GPL 3.0 (FFmpeg: LGPL 2.1 or later) |
+| libVLC (VideoLAN) | LGPL 2.1 or later |
+| ZXing | Apache 2.0 |
+| hls.js, mpegts.js | Apache 2.0 |
+| qrcode-generator | MIT |
+| Google Play services (Cast) | Google's own terms |
+
+**In this repository**, issues, pull requests and discussions that name, link to or recommend providers, playlists or other sources are closed. Screenshots and examples only use made-up titles.
 
 ## Desktop version
 
@@ -453,29 +532,38 @@ GitHub Actions builds every push to `main` (`.github/workflows/build.yml`) and p
 > [!NOTE]
 > The signing key is in the repository on purpose, so that every build, whoever builds it, can update an installed copy. It is only suitable for a sideloaded app. Use your own key if you publish a fork.
 
-## How it is built
+## Project layout
 
 ```
 web/Reelbox.html          The interface: one HTML file (library, Home, guide, settings, profiles).
-                          Also runs on its own in a desktop browser.
+                          Also runs on its own in a desktop browser, and is the LG app's page.
 app/src/main/java/app/reelbox/
   MainActivity.kt         WebView that shows the interface, plus the bridge the page calls
-                          (play, voice search, files, reminders, updates, episodes, Play on your TV,
-                          shortcuts, network, casting, TV setup), and the start screen
-  PlayerActivity.kt       Full-screen player: controls, channel list, guide card, PiP, gestures
+                          (play, voice search, files, reminders, recordings, updates, episodes,
+                          Play on your TV, shortcuts, network, casting, TV setup), and the start screen
+  PlayerActivity.kt       Full-screen player: controls, the live TV bar, channel list, guide card,
+                          PiP, gestures, subtitles from the internet
   Engines.kt              ExoPlayer and VLC behind one interface, with automatic fallback
-  Epg.kt                  Programme guide for the player, and the provider's clock
+  ScenePreview.kt         Pictures while you drag the bar (a second, silent player)
+  SubSearch.kt            Subtitles from SubDL and OpenSubtitles, with your own keys
+  Recorder.kt             Recordings: alarms, a foreground service, catch-up copies and live saving
+  MultiView.kt            Multi-view: two to four players at once
+  Epg.kt                  Programme guide for the player (your provider's, and your own XMLTV),
+                          and the provider's clock
   Episodes.kt             Background check for new episodes (JobScheduler, every 12 hours)
   Reminders.kt            Programme reminders (AlarmManager + notification)
   Downloads.kt            Downloads to watch offline (Android's DownloadManager, one at a time)
   PlaybackService.kt      Sound with the screen off: media notification, lock-screen and headphone controls
+  Sound.kt                Even sound between channels, and night mode
   Cast.kt                 Casting to a Chromecast (Google's media receiver), with format checks
   SetupServer.kt          "Set up from your phone": a small page on the TV, protected by a one-time code
-  Diag.kt                 Device facts and a short error log for "Copy diagnostics"
-  Accent.kt               the theme colour for the player's buttons and bars
-  Intro.kt                skip intro and recap times from TheIntroDB
   Remote.kt               Play on your TV: the TV listens, the phone finds and sends
   WatchNext.kt            Continue watching on the Android TV home screen
+  Widget.kt               The home-screen widget
+  BootStart.kt            Start with the TV box, and recordings' alarms after a restart
+  Intro.kt                Skip intro and recap times from TheIntroDB
+  Diag.kt                 Device facts and a short error log for "Copy diagnostics"
+  Accent.kt               The theme colour for the player's buttons and bars
   Util.kt                 Small helpers (open in another app, etc.)
 ```
 
