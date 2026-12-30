@@ -1,8 +1,19 @@
 # Changelog
 
-Every build on `main` is published under [Releases](https://github.com/Xebilon/reelbox-android/releases) with its own "What's new" text, and the app shows that text before you install an update.
+Every build on `main` is published under [Releases](https://github.com/Xebilon/Streamme-androidpure/releases) with its own "What's new" text, and the app shows that text before you install an update.
 
 From 2.0 on, releases have version numbers: a new main version is 2.0, 3.0…; smaller changes are 2.1, 2.2…; fixes get a letter, like 2.1a. Each release also keeps its build number. Build 16 was version 1.9.
+
+## 3.0b · 30 Dec 2026 · build 2
+
+StreamMe **3.0b** makes this its own app, with its own updates.
+
+### Changed
+- **Its own app:** the app ID is now `app.streamme`. It installs next to the older StreamMe app instead of replacing it, and starts fresh: your playlists and settings in the older app stay there.
+- **Its own updates:** new versions, release notes and problem reports now come from and go to github.com/Xebilon/Streamme-androidpure.
+- **Continue watching** on the Android TV home screen always opens this app, also when the older one is installed.
+
+Build numbers start over here. The versions below were released in the older app's repository.
 
 ## 3.0a · 29 Dec 2026 · build 25
 

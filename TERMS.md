@@ -30,7 +30,7 @@ StreamMe has no servers of its own, no accounts, no ads and no tracking. Your se
 Your provider address, username and password are kept on your device only, and sent only to your provider. The same goes for a second provider and for your subtitle site keys: each is sent only to its own site.
 
 ### Rights holders
-StreamMe hosts nothing, so there is nothing in it to take down. If you think StreamMe's own code, texts or pictures infringe your rights, [open an issue](https://github.com/Xebilon/reelbox-android/issues).
+StreamMe hosts nothing, so there is nothing in it to take down. If you think StreamMe's own code, texts or pictures infringe your rights, [open an issue](https://github.com/Xebilon/Streamme-androidpure/issues).
 
 ### This repository
 Issues, pull requests and discussions that name, link to or recommend providers, playlists or other sources are closed. Screenshots and examples only use made-up titles.

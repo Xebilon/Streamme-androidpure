@@ -15,7 +15,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.reelbox"
+        applicationId = "app.streamme"
         minSdk = 23
         targetSdk = 35
         versionCode = buildNumber

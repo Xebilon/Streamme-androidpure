@@ -5733,7 +5733,7 @@ const Terms = {
       + (kind === 'terms' ? `<p style="margin-top:12px">${esc(tr('Version'))} ${this.V} · ${esc(this.DATE)}</p>` : '');
   },
   licencesHTML() {
-    const L = [['StreamMe', 'GNU GPL 3.0 · github.com/Xebilon/' + (IS_LG ? 'streamme-lg' : 'reelbox-android')]];
+    const L = [['StreamMe', 'GNU GPL 3.0 · github.com/Xebilon/' + (IS_LG ? 'streamme-lg' : 'Streamme-androidpure')]];
     if (IS_APP) L.push(['AndroidX Media3 (ExoPlayer)', 'Apache 2.0'], ['Jellyfin Media3 FFmpeg decoder, with FFmpeg', 'GNU GPL 3.0 · FFmpeg: GNU LGPL 2.1 or later'],
       ['libVLC (VideoLAN)', 'GNU LGPL 2.1 or later'], ['AndroidX libraries', 'Apache 2.0'], ['ZXing', 'Apache 2.0'], ['Google Play services (Cast)', tr('Google’s own terms')]);
     L.push(['hls.js', 'Apache 2.0'], ['mpegts.js', 'Apache 2.0'], ['qrcode-generator', 'MIT']);
@@ -5774,7 +5774,7 @@ function aboutHTML() {
   return `<h4>About StreamMe</h4><div class="about"><span class="about-logo"><span class="lm">${logoSVG(false)}</span><span class="wm">Stream<b>Me</b></span></span><p class="muted">${tr('Your world. Your next obsession.')}</p>`
     + `<p>${IS_LG ? `StreamMe ${tr('for LG')} ${esc(appVersionName())}` : inApp() ? `StreamMe ${esc(appVersionName())}` : tr('StreamMe for the web browser')}</p>`
     + `<p class="muted" style="font-size:13.5px">${tr('StreamMe is a player only. It has no channels, films or series of its own, and it isn’t linked to any provider.')} ${tr('It has no servers of its own and collects nothing.')}</p>`
-    + `<p class="muted" style="font-size:13px">${tr('Free software under the GNU GPL version 3, without any warranty.')} ${tr('Source code:')} ${IS_LG ? 'github.com/Xebilon/streamme-lg' : 'github.com/Xebilon/reelbox-android'}</p></div>`
+    + `<p class="muted" style="font-size:13px">${tr('Free software under the GNU GPL version 3, without any warranty.')} ${tr('Source code:')} ${IS_LG ? 'github.com/Xebilon/streamme-lg' : 'github.com/Xebilon/Streamme-androidpure'}</p></div>`
     + `<div class="acts"><button class="btn" data-act="terms" data-t="terms">${tr('Terms of use')}</button><button class="btn" data-act="terms" data-t="privacy">${tr('Privacy')}</button><button class="btn" data-act="terms" data-t="licences">${tr('Open-source licences')}</button></div>`
     + `<div class="acts">${inApp() || IS_LG ? `<button class="btn" data-act="whats-new">${I.spark} ${tr('What’s new')}</button>` : ''}<button class="btn" data-act="tour">${I.play} ${tr('Take the tour')}</button><button class="btn" data-act="tips-again">${I.info} ${tr('Show the tips again')}</button></div>`;
 }
@@ -7008,7 +7008,7 @@ function applyUiScale() {
 }
 
 /* ---------- app updates (Android app only) ---------- */
-const UPDATE_REPO = IS_LG ? 'Xebilon/streamme-lg' : 'Xebilon/reelbox-android';
+const UPDATE_REPO = IS_LG ? 'Xebilon/streamme-lg' : 'Xebilon/Streamme-androidpure';
 /* versions: 2.0 for a new main version, 2.1 for smaller changes, 2.1a for fixes. Each build also has a number. */
 const appBuild = () => { if (IS_LG) return +window.STREAMME_BUILD || 0; try { const A = window.ReelboxApp; if (typeof A.appBuild === 'function') return +A.appBuild() || 0; return +String(A.appVersion() || '').split('.').pop() || 0; } catch { return 0; } };
 const appVersionName = () => { if (IS_LG) return (window.STREAMME_VERSION || '?') + ' (build ' + appBuild() + ')'; try { const v = String(window.ReelboxApp.appVersion() || ''); return /^1\.0\.\d+$/.test(v) || !v ? 'build ' + appBuild() : v + ' (build ' + appBuild() + ')'; } catch { return '?'; } };

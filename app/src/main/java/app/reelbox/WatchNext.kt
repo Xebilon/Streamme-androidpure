@@ -2,6 +2,7 @@ package app.reelbox
 
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.WatchNextProgram
@@ -38,7 +39,8 @@ object WatchNext {
                 .setLastEngagementTimeUtcMillis(System.currentTimeMillis())
                 .setTitle(title)
                 .setDescription(sub)
-                .setIntentUri(Uri.parse("streamme://play?key=" + Uri.encode(key)))
+                // this app by name: another StreamMe app on the same TV answers to streamme:// links too
+                .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse("streamme://play?key=" + Uri.encode(key))).setPackage(c.packageName))
                 .setInternalProviderId(key)
                 .setLastPlaybackPositionMillis(posMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 .setDurationMillis(durMs.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())

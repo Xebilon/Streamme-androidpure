@@ -86,7 +86,7 @@
             android:resizeableActivity="true"
             android:screenOrientation="sensorLandscape"
             android:supportsPictureInPicture="true"
-            android:taskAffinity="app.reelbox.player"
+            android:taskAffinity="app.streamme.player"
             android:theme="@style/Theme.Reelbox.Player" />
         <!-- multi-view (Beta): two to four channels at once -->
         <activity

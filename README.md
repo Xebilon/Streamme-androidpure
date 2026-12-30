@@ -9,13 +9,13 @@
 A free IPTV player for **Android TV boxes, Google TV and Fire TV**, **phones and tablets**, **LG TVs** and the **desktop browser**.<br>
 Bring your own **Xtream Codes** subscription or **M3U playlist**, and StreamMe turns it into a tidy library with a proper TV guide.
 
-[![Build](https://github.com/Xebilon/reelbox-android/actions/workflows/build.yml/badge.svg)](https://github.com/Xebilon/reelbox-android/actions/workflows/build.yml)
-[![Latest release](https://img.shields.io/github/v/release/Xebilon/reelbox-android?label=download&display_name=release&color=ef2d56)](https://github.com/Xebilon/reelbox-android/releases/latest)
+[![Build](https://github.com/Xebilon/Streamme-androidpure/actions/workflows/build.yml/badge.svg)](https://github.com/Xebilon/Streamme-androidpure/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/Xebilon/Streamme-androidpure?label=download&display_name=release&color=ef2d56)](https://github.com/Xebilon/Streamme-androidpure/releases/latest)
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3ddc84)
 ![Android TV](https://img.shields.io/badge/Android%20TV-ready-555)
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
-**[Download for Android](https://github.com/Xebilon/reelbox-android/releases/latest)** · **[StreamMe for LG TVs](https://github.com/Xebilon/streamme-lg)** · [What's new](CHANGELOG.md) · [Report a problem](https://github.com/Xebilon/reelbox-android/issues)
+**[Download for Android](https://github.com/Xebilon/Streamme-androidpure/releases/latest)** · **[StreamMe for LG TVs](https://github.com/Xebilon/streamme-lg)** · [What's new](CHANGELOG.md) · [Report a problem](https://github.com/Xebilon/Streamme-androidpure/issues)
 
 <img src="docs/screenshots/home.jpg" alt="StreamMe's Home on a TV" width="860">
 
@@ -72,7 +72,7 @@ Bring your own **Xtream Codes** subscription or **M3U playlist**, and StreamMe t
 
 ## Install
 
-Download the newest `StreamMe-<version>.apk` from **[Releases](https://github.com/Xebilon/reelbox-android/releases/latest)**. Every release lists what's new.
+Download the newest `StreamMe-<version>.apk` from **[Releases](https://github.com/Xebilon/Streamme-androidpure/releases/latest)**. Every release lists what's new.
 
 **Android TV, Google TV or Fire TV**
 1. Install the free **Downloader** app on the box (from the Play Store or Amazon Appstore).
@@ -334,7 +334,7 @@ Settings open from the gear in the menu on the left (on a phone, at the top), or
 
 ## Known bugs and beta features
 
-StreamMe is tested a lot, but not on every device. This list shows what's known to be wrong right now, what you can do until it's fixed, and which features are still new enough to count as beta. Found something else? [Open an issue](https://github.com/Xebilon/reelbox-android/issues) (Settings → App → *Report a problem* fills in the diagnostics for you).
+StreamMe is tested a lot, but not on every device. This list shows what's known to be wrong right now, what you can do until it's fixed, and which features are still new enough to count as beta. Found something else? [Open an issue](https://github.com/Xebilon/Streamme-androidpure/issues) (Settings → App → *Report a problem* fills in the diagnostics for you).
 
 ### Known bugs
 
@@ -521,8 +521,8 @@ The app shows a short notice once on each device before you sign in, and once mo
 Requirements: **JDK 17** and the **Android SDK** (or Android Studio).
 
 ```bash
-git clone https://github.com/Xebilon/reelbox-android.git
-cd reelbox-android
+git clone https://github.com/Xebilon/Streamme-androidpure.git
+cd Streamme-androidpure
 gradle :app:assembleRelease        # Gradle 8.14
 # → app/build/outputs/apk/release/app-release.apk
 ```
@@ -574,4 +574,4 @@ app/src/main/java/app/reelbox/
 | Playback | AndroidX Media3 ExoPlayer 1.9 with the Jellyfin FFmpeg audio decoder, and libVLC 3.7. MediaSession from AndroidX Media for lock-screen controls. Google Cast framework for casting, ZXing for the setup QR code |
 | Build | Gradle 8.14, Android Gradle Plugin 8.13, Kotlin 2.2, GitHub Actions |
 
-The app ID is still `app.reelbox` from the project's first name. That keeps updates working for everyone who installed an early build.
+The app ID is `app.streamme`, so this app installs next to the older StreamMe app (`app.reelbox`) instead of over it. The code's package is still `app.reelbox`, from the project's first name.
