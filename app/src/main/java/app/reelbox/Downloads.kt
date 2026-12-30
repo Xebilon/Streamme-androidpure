@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
-import android.webkit.WebSettings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -58,7 +57,7 @@ object Downloads {
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setAllowedOverMetered(o.optBoolean("mobile", false))
                     .setAllowedOverRoaming(false)
-                try { r.addRequestHeader("User-Agent", WebSettings.getDefaultUserAgent(c)) } catch (_: Exception) {}
+                r.addRequestHeader("User-Agent", app.streamme.Device.userAgent)
                 o.put("dm", dm(c).enqueue(r)); o.put("state", "running"); o.put("file", file.absolutePath)
             } catch (e: Exception) {
                 o.put("state", "failed"); o.put("error", e.message ?: "error")

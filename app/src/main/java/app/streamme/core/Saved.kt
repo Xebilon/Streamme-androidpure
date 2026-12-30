@@ -3,7 +3,7 @@ package app.streamme.core
 import java.io.File
 
 /** Settings and lists, saved as JSON under the same names the older StreamMe app uses, so its backups can be restored. */
-class Store(private val file: File) {
+class Store(private val file: File, private val later: (() -> Unit) -> Unit = { it() }) {
     private val data: LinkedHashMap<String, Any?> = LinkedHashMap()
     init { read(file) ?: read(File(file.path + ".bak"))?.let { } }
 
@@ -16,7 +16,9 @@ class Store(private val file: File) {
     @Synchronized fun setAll(values: Map<String, Any?>) { for ((k, v) in values) if (v == null) data.remove(k) else data[k] = v; write() }
     @Synchronized fun all(): Map<String, Any?> = LinkedHashMap(data)
 
-    private fun write() {   // the last good file stays until the new one is complete
+    /** [later] can put the slow part (the file) on another thread; the newest values are what's written */
+    private fun write() = later { save(all()) }
+    private fun save(data: Map<String, Any?>) {   // the last good file stays until the new one is complete
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp"); val bak = File(file.path + ".bak")
         tmp.writeText(Json.write(data))
@@ -64,6 +66,9 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
             if (p.allow == null) remove("allow") else put("allow", p.allow.entries.associate { it.key.id to it.value.toList() })
         } }
     }
+    /** anything else a profile keeps for itself: reminders, channel lists, Home's rows */
+    fun own(name: String, value: Any?) { store[own(name)] = value }
+    fun ownValue(name: String): Any? = store[own(name)]
     fun useProfile(id: String) { profile = id; store[shared("profile")] = id }
 
     /* ---------- My List and favourite channels ---------- */
@@ -143,8 +148,8 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
     private fun pinHash(p: String) = "h" + Text.hash36("reelbox-pin:$p") + Text.hash36("$p:reelbox")
 
     /** What the library shows for this profile. [unlocked]: the PIN was typed. */
-    fun rules(raw: RawLibrary, profile: Profile, unlocked: Boolean, hevc: Boolean): Rules {
-        val p = store["prefs"].asMap(); val hide = HashSet<String>()
+    fun rules(raw: RawLibrary, profile: Profile, unlocked: Boolean, hevc: Boolean, otherCountries: Set<String> = emptySet(), saveData: Boolean = false): Rules {
+        val p = store["prefs"].asMap(); val hide = HashSet<String>(); otherCountries.forEach { hide.add("live:$it") }
         for (k in Kind.entries) {
             categories("hidden", k).forEach { hide.add(k.id + ":" + it) }
             if (hasPin && !unlocked) categories("locked", k).forEach { hide.add(k.id + ":" + it) }
@@ -158,7 +163,7 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
             }
         }
         return Rules(hide, hidden(), profile.kids || (hasPin && !unlocked), p.str("merge") != "off", p.str("chanVer").ifEmpty { "auto" }, hevc, channelPicks(),
-            profile.language.takeIf { it != "app" } ?: p.str("verLang").ifEmpty { "any" }, p.str("verQuality").ifEmpty { "4k" }, split(), join())
+            profile.language.takeIf { it != "app" } ?: p.str("verLang").ifEmpty { "any" }, p.str("verQuality").ifEmpty { "4k" }.let { if (it == "4k" && saveData) "hd" else it }, split(), join())
     }
 
     /* ---------- backups: the same file the older app makes ---------- */

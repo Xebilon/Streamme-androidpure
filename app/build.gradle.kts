@@ -3,10 +3,12 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Each GitHub build gets a higher build number, so a new APK installs over the old one.
-val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Test builds are always build 1, so a real release can be installed over them.
+val buildNumber = (System.getenv("STREAMME_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
 // The version people see: 2.0 for a new main version, 2.1 for smaller changes, 2.1a for fixes (in version.txt)
 val versionText = rootProject.file("version.txt").readText().trim()
 
@@ -27,7 +29,7 @@ android {
     }
 
     // One fixed key, so every new build can be installed over the previous one.
-    // Fine for a private, sideloaded app. Keep this repository private.
+    // It is in this repository on purpose: anyone who builds StreamMe can install over their own copy.
     signingConfigs {
         create("reelbox") {
             storeFile = file("reelbox.keystore")
@@ -47,13 +49,6 @@ android {
         }
     }
 
-    // The web interface lives in /web/Reelbox.html (the same file you open on a PC)
-    sourceSets {
-        getByName("main") {
-            assets.srcDir("../web")
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -61,6 +56,12 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxHeapSize = "3g" }
     }
 
     lint {
@@ -83,9 +84,20 @@ kotlin {
 }
 
 dependencies {
-    // the native app (app.streamme): loading in the background
+    // the screens
+    implementation(platform("androidx.compose:compose-bom:2025.09.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.2")
+    // pictures
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    // loading in the background
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 
     val media3 = "1.9.0"
     implementation("androidx.media3:media3-exoplayer:$media3")

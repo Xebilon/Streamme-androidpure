@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.StatFs
-import android.webkit.WebView
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -58,7 +57,6 @@ object Diag {
         o.put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
         o.put("android", Build.VERSION.RELEASE)
         o.put("sdk", Build.VERSION.SDK_INT)
-        try { if (Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.let { o.put("webview", it.versionName) } } catch (_: Exception) {}
         o.put("network", network(c) + if (isMetered(c)) " (metered)" else "")
         o.put("tv", c.isTvDevice())
         try { o.put("freeMB", StatFs((c.getExternalFilesDir(null) ?: c.filesDir).path).availableBytes / 1_048_576) } catch (_: Exception) {}

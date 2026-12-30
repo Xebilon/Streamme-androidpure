@@ -9,7 +9,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.WebSettings
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -50,7 +49,7 @@ class MultiViewActivity : ComponentActivity() {
     private var chans = listOf<Ch>()
     private val tiles = mutableListOf<Tile>()
     private var at = 0
-    private val userAgent by lazy { try { WebSettings.getDefaultUserAgent(this) } catch (_: Exception) { "StreamMe (Android)" } }
+    private val userAgent get() = app.streamme.Device.userAgent
     private val dp by lazy { resources.displayMetrics.density }
 
     override fun onCreate(savedInstanceState: Bundle?) {

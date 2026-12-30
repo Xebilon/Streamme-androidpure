@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   build:
+    env:
+      STREAMME_BUILD: 1
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -23,8 +25,23 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      - name: Test the core
-        run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
-
       - name: Build the APK
-        run: gradle :app:assembleRelease --stacktrace --no-daemon
+        run: gradle :app:assembleRelease --no-daemon
+
+      # a test build: not a release, and nobody's app offers it as an update
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamMe-test-build
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 14
+
+      - name: Test the core and draw the screens
+        run: gradle :app:testDebugUnitTest --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: app/build/screens
+          if-no-files-found: ignore
+          retention-days: 7

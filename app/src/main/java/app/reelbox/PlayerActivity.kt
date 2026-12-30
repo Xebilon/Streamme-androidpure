@@ -29,7 +29,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.WebSettings
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.FrameLayout
@@ -214,7 +213,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
     private val records = LinkedHashMap<String, JSONObject>()
     private val ui = Handler(Looper.getMainLooper())
     private val isTv by lazy { isTvDevice() }
-    private val userAgent by lazy { try { WebSettings.getDefaultUserAgent(this) } catch (_: Exception) { "Reelbox/1.0 (Android)" } }
+    private val userAgent get() = app.streamme.Device.userAgent
     private val pipSupported by lazy { Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
     private val isLive get() = kind == "live" && !replay
     // "Start over": the current programme from its beginning, from the provider's recordings

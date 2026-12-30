@@ -1,0 +1,104 @@
+package app.streamme.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import app.streamme.AppModel
+import app.streamme.Stage
+import app.streamme.core.*
+import java.io.File
+import java.io.Reader
+import java.io.StringReader
+import java.time.Duration
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+
+/**
+ * Opens the app with a made-up provider and draws its screens to app/build/screens, for a phone, a tablet and a TV.
+ * Every title and channel here is invented.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class ScreensTest {
+    private val words1 = listOf("Broken", "Silent", "Wild", "Hidden", "Last", "Golden", "Lost", "Northern"); private val words2 = listOf("Harbor", "Garden", "Signal", "River", "Shadow", "Winter", "Station", "Mountain", "Letter")
+    private fun name(i: Int) = "The ${words1[i % 8]} ${words2[i / 8 % 9]}" + if (i >= 72) " ${i / 72 + 1}" else ""
+
+    private inner class Provider : Http {
+        fun list(n: Int, f: (Int) -> String) = (0 until n).joinToString(",", "[", "]") { f(it) }
+        override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T {
+            val now = System.currentTimeMillis() / 1000; val g = listOf("Drama", "Comedy", "Thriller", "Crime")
+            val a = url.substringAfter("action=", "").substringBefore('&')
+            val epg = { n: Int, back: Int -> val id = url.substringAfter("stream_id=").takeWhile { it.isDigit() }.toIntOrNull() ?: 0; val t = listOf("Evening News", "Quiz Night", "Nature Hour", "Late Talk", "Cooking Show", "Football: Live", "Weather", "Documentary: Oceans"); val base = now / 1800 * 1800 - 1800L * (id % 2) - back * 3600L
+                if (id % 7 == 6) "[]" else list(n) { """{"title":"${java.util.Base64.getEncoder().encodeToString(t[(it + id) % 8].toByteArray())}","description":"","start_timestamp":${base + it * 3600},"stop_timestamp":${base + (it + 1) * 3600}}""" } }
+            val s = when (a) {
+                "" -> """{"user_info":{"auth":1,"status":"Active","exp_date":"${now + 200 * 86400}","max_connections":"2"},"server_info":{"timestamp_now":$now}}"""
+                "get_live_categories" -> """[{"category_id":1,"category_name":"SE | News"},{"category_id":2,"category_name":"SE | Sport"},{"category_id":3,"category_name":"UK | Kids"}]"""
+                "get_vod_categories" -> """[{"category_id":1,"category_name":"Drama"},{"category_id":2,"category_name":"Comedy"},{"category_id":3,"category_name":"Family"}]"""
+                "get_series_categories" -> """[{"category_id":1,"category_name":"Series in English"},{"category_id":2,"category_name":"Nordic series"}]"""
+                "get_live_streams" -> list(60) { val n = listOf("Northstar One", "City News 24", "Arena Sports", "Wildlife", "Kids Planet", "Cinema Classics", "Music Live", "Travel and Food")[it % 8] + if (it >= 8) " ${it / 8 + 1}" else ""; """{"num":${it + 1},"stream_id":${it + 1},"name":"$n HD","category_id":${it % 3 + 1},"epg_channel_id":"c$it","tv_archive":${if (it % 3 == 0) 1 else 0},"tv_archive_duration":3}""" }
+                "get_vod_streams" -> list(180) { """{"stream_id":${it + 1},"name":"EN - ${name(it)} (${1985 + it % 40})","category_id":${it % 3 + 1},"container_extension":"mkv","rating":${5 + it % 45 / 10.0},"added":${now - it * 5000},"stream_icon":"http://p/$it.jpg"},{"stream_id":${it + 1001},"name":"SE-4K - ${name(it)} (${1985 + it % 40}) (Svensk Text)","category_id":${it % 3 + 1},"container_extension":"mp4","added":${now - it * 5000}}""" }
+                "get_series" -> list(60) { """{"series_id":${it + 1},"name":"${name(it + 20)}","category_id":${it % 2 + 1},"rating":${6 + it % 30 / 10.0},"last_modified":${now - it * 9000},"cover":"http://s/$it.jpg","genre":"${g[it % 4]}, ${g[(it + 1) % 4]}","plot":"A gripping story about people, places and the secrets between them.","cast":"Ana Ek, Tom Vik","releaseDate":"${2005 + it % 20}-01-01"}""" }
+                "get_series_info" -> """{"info":{"plot":"A gripping story about people, places and the secrets between them."},"episodes":{"1":${list(8) { """{"id":"${9000 + it}","episode_num":${it + 1},"title":"Chapter ${it + 1}","container_extension":"mkv","info":{"duration_secs":2700,"plot":"Things get complicated."}}""" }},"2":${list(6) { """{"id":"${9100 + it}","episode_num":${it + 1},"title":"Chapter ${it + 9}","container_extension":"mkv","info":{}}""" }}}}"""
+                "get_vod_info" -> """{"info":{"plot":"When a signal from the edge of the map goes silent, an unlikely crew sets out to find what is left.","duration_secs":6720,"genre":"Drama, Thriller","cast":"Ana Ek, Tom Vik","director":"Mia Holm"}}"""
+                "get_short_epg" -> """{"epg_listings":${epg(4, 0)}}"""
+                "get_simple_data_table" -> """{"epg_listings":${epg(40, 12)}}"""
+                else -> "[]"
+            }
+            return read(StringReader(s))
+        }
+    }
+
+    private fun settle(ms: Long = 1500) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { main.idleFor(Duration.ofMillis(step)); Thread.sleep(4) } }
+    private fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!ok()) { settle(200); if (System.currentTimeMillis() > end) throw AssertionError("Waited too long for: $what") } }
+
+    private fun draw(name: String, v: View, under: View? = null) {
+        val b = Bitmap.createBitmap(v.rootView.width.coerceAtLeast(1), v.rootView.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(b)
+        under?.rootView?.draw(c); v.rootView.draw(c)
+        File("build/screens").apply { mkdirs() }.let { d -> File(d, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 72, it) } }
+    }
+
+    private fun tour(device: String, tv: Boolean) {
+        val dir = File.createTempFile("app", "").apply { delete(); mkdirs() }
+        val app = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv)
+        app.store["feat"] = mapOf("updates" to false)
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent { StreamMe(app) }; app.start(); settle()
+        val page = activity.window.decorView
+        fun shot(name: String) { settle(); draw("$device-$name", page) }
+        fun over(name: String, o: Overlay) { app.open(o); settle(2500); val d = ShadowDialog.getLatestDialog(); draw("$device-$name", d.window!!.decorView, page); app.close(o); settle(400) }
+
+        assertEquals(Stage.SIGN_IN, app.stage); shot("01-signin")
+        app.signIn("http://tv.example:8080", "demo", "demo", true); until("the library") { app.stage == Stage.READY }
+        assertEquals(180, app.library!!.movies.size)
+        app.saved.toggle("live:2"); app.saved.toggle("movie:5"); app.saved.toggle("series:3")
+        app.saved.started(mapOf("key" to "movie:7", "k" to "movie", "id" to "7", "name" to "x"), 2400.0, 6700.0)
+        app.saved.started(mapOf("key" to "ep:9001", "k" to "ep", "id" to "9001", "name" to "x", "seriesId" to "4", "label" to "S1:E2"), 900.0, 2700.0); app.touch()
+        assertEquals(2, app.mine.goOn.size)
+        shot("02-home")
+        app.go(Page.LIVE); settle(2500); shot("03-live"); app.go(Page.GUIDE); settle(2500); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")
+        app.query = "shadow"; until("search") { true }; shot("07-search"); app.query = ""; app.go(Page.HOME); settle(300)
+        over("08-movie", Overlay.Details(app.library!!.movies[3].key)); over("09-series", Overlay.Details("series:4")); over("10-versions", Overlay.Versions(app.library!!.movies[3].key))
+        over("11-settings", Overlay.Settings); over("12-menu", Overlay.Menu); over("13-categories", Overlay.Categories("movie", Kind.MOVIE)); over("14-pin", Overlay.NewPin()); over("15-channel", Overlay.ChannelMenu("live:1")); over("16-homerows", Overlay.HomeRows)
+        // starting again opens the saved library straight away
+        val again = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv); settle(300); again.start(); until("the saved library") { again.stage == Stage.READY }; assertTrue(again.mine.keys.contains("movie:5"))
+        for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
+        app.saveTheme("light", "blue"); shot("17-light")
+    }
+
+    @Test @Config(qualifiers = "w400dp-h860dp-port-xhdpi") fun phone() = tour("phone", false)
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tv() = tour("tv", true)
+    @Test @Config(qualifiers = "w1200dp-h800dp-land-mdpi") fun tablet() = tour("tablet", false)
+}
