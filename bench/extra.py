@@ -1,6 +1,6 @@
 from lib import *
 E = os.environ; P = E.get('PART')
-import importlib
+import importlib, threading
 if P == 'list':
     setup(); signin('small'); say('--- channel list in the player after another list, with the remote')
     for n in range(2):
@@ -50,5 +50,14 @@ if P == 'vlc':
             if i == 0: shot('avi-' + (mode or 'some'))
             key(4, 4, wait=1.5); bench('closeall')
             if i == 0: stop(); start(); log.wait('home-shown', 40, uptime() - 300); time.sleep(3); bench(f'fonts|{mode}|0'); time.sleep(1)
-        say('RESULT vlc fonts', mode or 'some', x, check_crash('vlc'), sh(f'ls /data/data/{PKG}/no_backup/vlcfonts/* | tr "\n" " "')[:900])
+        l = [y for y in adb('logcat', '-d', '-v', 'time').splitlines() if re.search(r' ./(VLC|libvlc|BENCHV)', y)]; say(len(l)); print('\n'.join(y[:190] for y in l[:70]))
+        say('RESULT vlc fonts', mode or 'some', x, check_crash('vlc'), sh(f'ls /data/data/{PKG}/no_backup/vlcfonts | head -20; find /data/data/{PKG} -newer /data/data/{PKG}/files/streamme.json -name "*cache*" | tr "\n" " "')[:900])
         bench(f'fonts|{mode}|1'); t = uptime(); bench('play|movie:2'); log.wait('^playing', 60, t - 200); time.sleep(3); press('btnSubs'); shot('menu-' + (mode or 'some')); key(20, 20, 20, 66, wait=.6); time.sleep(6); shot('subs-' + (mode or 'some'), 640); say([y for a, y in log.marks()][-5:]); key(4, 4, wait=1); stop()
+if P == 'start':
+    setup(); signin('small'); bench('notour'); time.sleep(8); sh('setprop security.perf_harden 0; settings put global animator_duration_scale 0')
+    for i in range(2):
+        stop(); time.sleep(2); r = {}
+        th = threading.Thread(target=lambda: r.update(o=run(['adb', 'shell', f'simpleperf record -a -f 2000 -g --duration 7 -o /data/local/tmp/s{i}.data'], 90))); th.start(); time.sleep(2.5); log.clear(); start(); log.wait('home-shown', 30); th.join(); say(log.marks()[:8])
+    f = '/data/local/tmp/s1.data'; print(sh(f'simpleperf report -i {f} --sort comm --percent-limit 0.5 | head -30'))
+    print(sh(f'simpleperf report -i {f} --comms {PKG} --sort dso,symbol --percent-limit 0.5 | cut -c1-200 | head -70', 200))
+    print(sh(f'simpleperf report -i {f} --comms {PKG} --children --sort symbol --percent-limit 1 | cut -c1-210 | head -230', 200), flush=True)
