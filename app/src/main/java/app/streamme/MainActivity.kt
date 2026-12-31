@@ -71,7 +71,12 @@ class MainActivity : ComponentActivity() {
         setContent { StreamMe(app) }
         app.start()
         if (savedInstanceState == null) opened(intent)
-        try { Cast.init(this); Cast.onState = { json -> runOnUiThread { app.castState(json) } }; app.canCast = Cast.available(this) } catch (e: Throwable) { Diag.log(this, "cast: ${e.message}") }
+        // casting takes a moment to get ready, so it waits until there is something on the screen
+        if (!app.tv) lifecycleScope.launch {
+            while (app.stage == Stage.START || app.stage == Stage.LOADING) delay(300)
+            delay(1500)
+            try { Cast.init(this@MainActivity); Cast.onState = { json -> runOnUiThread { app.castState(json) } }; app.canCast = Cast.available(this@MainActivity) } catch (e: Throwable) { Diag.log(this@MainActivity, "cast: ${e.message}") }
+        }
         app.caster = { m -> Cast.start(this, m) }
         app.tvLink.listen(true)
         watchNetwork()
