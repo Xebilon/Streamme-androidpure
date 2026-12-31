@@ -35,6 +35,7 @@ if HEAP:
         time.sleep(2)
     time.sleep(15); sh('input keyevent 82; svc power stayon true')
     say('heap now', sh('getprop dalvik.vm.heapgrowthlimit; getprop dalvik.vm.heapsize').split())
+sh('wm size'); time.sleep(1)
 if E.get('SIZE'): sh(f"wm size {E['SIZE']}; wm density {E['DENSITY']}")
 time.sleep(20); full = max(coremark() for _ in range(3)); rec('coremark full', round(full))
 if RAM:
