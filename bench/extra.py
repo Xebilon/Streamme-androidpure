@@ -25,3 +25,14 @@ if P == 'multi':
     key(22, wait=1)
     for i, w in enumerate((22, 20, 21) if TV else (22,)): key(w, wait=1); key(66, wait=2); shot(f'pick{i}'); key(*([20] * (2 if i < 1 else 6 + i)), wait=.2); key(66, wait=5)
     time.sleep(6); shot('multi', 700); mem('multi-view'); say('streams open at the provider', ctl()['open']); say(sh(f'dumpsys media.player | grep -c -i "video/avc"').strip()); say('crash', check_crash('multi')); key(4); time.sleep(2); say('streams after closing', ctl()['open'])
+if P == 'sign':
+    exec(open('bench/bench.py').read().split('time.sleep(5)\na = []; stop()')[0]); time.sleep(5)
+    def one(what):
+        sh(f'pm clear {PKG}'); r = signin('large'); m = {}
+        for t, x in log.marks(): m.setdefault(x.split(' ')[0], t)
+        rec(what, {k: m[k] - m['signin'] for k in ('downloaded', 'saved', 'built', 'home-shown') if k in m}); return r
+    def micro(what): log.clear(); bench(f'micro|{HOST}'); log.wait('micro done', 1500); [say('  ', what, y) for _, y in log.marks() if 'micro' in y][:4]
+    one('just installed'); one('just installed, again'); micro('just installed')
+    sh('settings put global animator_duration_scale 0'); one('just installed, nothing moving'); sh('settings put global animator_duration_scale 1')
+    say(sh(f'cmd package compile -m speed -f {PKG}', 900).strip()); one('compiled'); one('compiled, again'); micro('compiled')
+    sh('settings put global animator_duration_scale 0'); one('compiled, nothing moving')
