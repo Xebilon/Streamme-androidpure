@@ -110,11 +110,12 @@ fun Modifier.startHere(on: Boolean = true): Modifier = composed {
     if (!on || !LocalTv.current) return@composed this
     val f = remember { FocusRequester() }; val mode = LocalInputModeManager.current; var has by remember { mutableStateOf(false) }
     // (a box can start in touch mode, where nothing takes the focus until a button is pressed)
-    LaunchedEffect(Unit) { repeat(7) {
-        // (the page before this one takes the focus with it when it goes, so look again for a moment)
-        if (!has) { mode.requestInputMode(InputMode.Keyboard); try { f.requestFocus() } catch (_: IllegalStateException) {} }
-        delay(60)
-    } }
+    val app = LocalApp.current
+    LaunchedEffect(Unit) {
+        // (the page before this one takes the focus with it when it goes, so look again for a moment, until a button is pressed)
+        val pressed = app.keys; var frames = 0
+        while (frames++ < 30 && app.keys == pressed) { if (!has) { mode.requestInputMode(InputMode.Keyboard); try { f.requestFocus() } catch (_: IllegalStateException) {} }; withFrameNanos { } }
+     }
     this.focusRequester(f).onFocusChanged { has = it.hasFocus }
 }
 

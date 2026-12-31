@@ -61,7 +61,7 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.maxHeapSize = "3g"; it.setForkEvery(1) }
+        unitTests.all { it.maxHeapSize = "3g"; it.setForkEvery(1); it.testLogging { showStandardStreams = true; setExceptionFormat("full") } }
     }
 
     lint {

@@ -77,6 +77,9 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     var lastChannel by mutableStateOf(""); private set
     private var channelBefore = ""
 
+    /** how many times a button was pressed on the remote */
+    var keys = 0
+
     lateinit var account: Account; private set
     lateinit var saved: Saved; private set
     lateinit var api: Api; private set

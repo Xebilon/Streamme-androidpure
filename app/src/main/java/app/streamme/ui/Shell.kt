@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,12 +41,11 @@ import app.streamme.AppModel
 import app.streamme.Stage
 import app.streamme.core.Profile
 import app.streamme.core.Step
-import kotlinx.coroutines.delay
 
 @Composable
 fun StreamMe(app: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
     AppTheme(app, phone = !app.tv && maxWidth < 700.dp) {
-        Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {
+        Box(Modifier.fillMaxSize().onPreviewKeyEvent { app.keys++; false }.background(LocalPalette.current.bg)) {
             when (app.stage) {
                 Stage.START -> Box(Modifier.fillMaxSize(), Alignment.Center) { SunLogo(120.dp) }
                 Stage.SIGN_IN -> SignIn(app)
@@ -140,7 +140,7 @@ private fun Main(app: AppModel) {
     val phone = LocalPhone.current; val p = LocalPalette.current; val keep = rememberSaveableStateHolder()
     val content = remember { FocusRequester() }; var inContent by remember { mutableStateOf(false) }; val scrolled = remember { mutableStateOf(false) }
     // a page with nothing to start on: the remote goes to whatever is there
-    if (app.tv) LaunchedEffect(app.page, app.query.isEmpty()) { delay(600); if (!inContent && app.overlays.isEmpty()) try { content.requestFocus() } catch (_: IllegalStateException) {} }
+    if (app.tv) LaunchedEffect(app.page, app.query.isEmpty()) { val pressed = app.keys; repeat(40) { withFrameNanos { } }; if (!inContent && app.keys == pressed && app.overlays.isEmpty()) try { content.requestFocus() } catch (_: IllegalStateException) {} }
     BackHandler(app.query.isNotEmpty() || app.page != Page.HOME) { if (app.query.isNotEmpty()) app.query = "" else app.page = Page.HOME }
     val pages = Page.entries.filter { it != Page.GUIDE || app.has("guide") && !app.fromFile }
     Box(Modifier.fillMaxSize().then(if (phone) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
