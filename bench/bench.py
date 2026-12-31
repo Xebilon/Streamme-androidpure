@@ -1,6 +1,6 @@
 import glob, threading
 from lib import *
-E = os.environ; CORE = int(E.get('CORE', 0)); RAM = int(E.get('RAM', 0)); HEAP = E.get('HEAP', ''); TV = E.get('TV') == '1'; USERS = E.get('USERS_', 'small large').split()
+E = os.environ; CORE = int(E.get('CORE') or 0); RAM = int(E.get('RAM') or 0); HEAP = E.get('HEAP', ''); TV = E.get('TV') == '1'; USERS = E.get('USERS_', 'small large').split()
 RES = {}
 def rec(k, v): RES[k] = v; say('RESULT', k, '=', v)
 def coremark(): o = sh('/data/local/tmp/coremark 0x0 0x0 0x66 0 7 1 2000', 300); m = re.search(r'Iterations/Sec\s*:\s*([\d.]+)', o); return float(m[1]) if m else (say('coremark?', o[-300:]), 0)[1]
