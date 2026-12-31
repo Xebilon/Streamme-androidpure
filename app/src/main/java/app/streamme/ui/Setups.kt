@@ -140,9 +140,10 @@ fun ReportWindow(close: () -> Unit) = Popup(close, wide = true) { val app = Loca
     Box(Modifier.fillMaxWidth(), Alignment.Center) { QrCode(url, Modifier.size(300.dp).clip(RoundedCornerShape(10.dp))) }; Muted("Or go to github.com/${Updates.REPO}/issues", Modifier.fillMaxWidth().padding(top = 10.dp), 13.sp, align = TextAlign.Center); Buttons { Btn("Done", Modifier.startHere(), look = Look.PRIMARY, onClick = close) } }
 
 /* ---------- your own channel list: its name and order ---------- */
+private fun <T> List<T>.move(i: Int, by: Int): List<T> = toMutableList().apply { add(i + by, removeAt(i)) }
 @Composable
 fun EditList(id: String, close: () -> Unit) = Window(close) { val app = LocalApp.current; val p = LocalPalette.current; val lists = app.lists(); val l = lists.firstOrNull { it.id == id } ?: return@Window; var name by remember { mutableStateOf(l.name) }; val at = lists.indexOf(l); var sure by remember { mutableStateOf(false) }
-    fun save(x: ChannelList) = app.saveLists(lists.map { if (it.id == id) x else it }); fun <T> List<T>.move(i: Int, by: Int) = toMutableList().apply { add(i + by, removeAt(i)) }
+    fun save(x: ChannelList) = app.saveLists(lists.map { if (it.id == id) x else it })
     Column(Modifier.fillMaxSize().background(p.bg).safeDrawingPadding().imePadding().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) { Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Label("Your list", Modifier.weight(1f), 22.sp, weight = FontWeight.Bold); IconBtn(Icons.x, "Close", Modifier.startHere(), onClick = close) }
         Field(name, { name = it.take(40); if (name.isNotBlank()) save(ChannelList(l.id, name.trim(), l.keys)) }, "Name")

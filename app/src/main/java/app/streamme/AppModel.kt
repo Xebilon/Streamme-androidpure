@@ -487,7 +487,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     var caster: ((CastMedia) -> Unit)? = null
     var canCast by mutableStateOf(false)
     /** what the Chromecast is doing, or empty */
-    var casting by mutableStateOf<Map<*, *>>(emptyMap())
+    var casting by mutableStateOf<Map<*, *>>(emptyMap<Any, Any>())
     fun castControl(what: String) = app.reelbox.Cast.control(ctx, what)
     fun castState(json: String) { val o = Json.parseOrNull(json).asMap(); casting = if (o.str("state") in listOf("playing", "paused", "loading")) o else emptyMap<Any, Any>() }
     fun cast(card: TitleCard, version: Title = card.item) {

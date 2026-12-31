@@ -119,7 +119,7 @@ abstract class Screens {
         fun shot(name: String) { settle(); draw("$device-$name", page) }
         fun over(name: String, o: Overlay) { app.open(o); settle(2000, 15); val d = ShadowDialog.getLatestDialog(); draw("$device-$name", d.window!!.decorView, page); app.close(o); settle(400) }
 
-        assertEquals(Stage.SIGN_IN, app.stage); shot("00-first"); app.store["terms"] = 2L; app.signIn("", "", "", true); settle(300); activity.setContent { StreamMe(app) }; shot("01-signin")
+        assertEquals(Stage.SIGN_IN, app.stage); shot("00-first"); app.store["terms"] = 2L; activity.setContent { StreamMe(app) }; shot("01-signin")
         app.signIn("http://tv.example:8080", "demo", "demo", true); until("the library") { app.stage == Stage.READY }
         assertEquals(180, app.library!!.movies.size)
         settle(800, 10); assertTrue("the tour opens for someone new", app.overlays.singleOrNull() is Overlay.Tour); draw("$device-18-tour", ShadowDialog.getLatestDialog().window!!.decorView, page); app.overlays.clear(); settle(400)
