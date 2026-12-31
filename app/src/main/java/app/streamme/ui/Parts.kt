@@ -114,9 +114,9 @@ fun Modifier.startHere(on: Boolean = true): Modifier = composed {
     LaunchedEffect(Unit) {
         // (the page before this one takes the focus with it when it goes, so look again for a moment, until a button is pressed)
         val pressed = app.keys; var frames = 0
-        while (frames++ < 30 && app.keys == pressed) { if (!has) { mode.requestInputMode(InputMode.Keyboard); try { f.requestFocus() } catch (_: IllegalStateException) {} }; withFrameNanos { } }
-     }
-    this.focusRequester(f).onFocusChanged { has = it.hasFocus }
+        while (frames++ < 30 && app.keys == pressed) { if (!has) { mode.requestInputMode(InputMode.Keyboard); try { val r = f.requestFocus(); println("DBG ask $frames $r") } catch (e: IllegalStateException) { println("DBG ask $frames ${e.message?.take(40)}") } }; withFrameNanos { } }
+    }
+    this.focusRequester(f).onFocusChanged { println("DBG start has=${it.hasFocus} page=${app.page}"); has = it.hasFocus }
 }
 
 /* ---------- buttons ---------- */

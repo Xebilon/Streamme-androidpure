@@ -140,7 +140,7 @@ private fun Main(app: AppModel) {
     val phone = LocalPhone.current; val p = LocalPalette.current; val keep = rememberSaveableStateHolder()
     val content = remember { FocusRequester() }; var inContent by remember { mutableStateOf(false) }; val scrolled = remember { mutableStateOf(false) }
     // a page with nothing to start on: the remote goes to whatever is there
-    if (app.tv) LaunchedEffect(app.page, app.query.isEmpty()) { val pressed = app.keys; repeat(40) { withFrameNanos { } }; if (!inContent && app.keys == pressed && app.overlays.isEmpty()) try { content.requestFocus() } catch (_: IllegalStateException) {} }
+    if (app.tv) LaunchedEffect(app.page, app.query.isEmpty()) { val pressed = app.keys; repeat(40) { withFrameNanos { } }; println("DBG fallback in=$inContent"); if (!inContent && app.keys == pressed && app.overlays.isEmpty()) try { content.requestFocus() } catch (_: IllegalStateException) {} }
     BackHandler(app.query.isNotEmpty() || app.page != Page.HOME) { if (app.query.isNotEmpty()) app.query = "" else app.page = Page.HOME }
     val pages = Page.entries.filter { it != Page.GUIDE || app.has("guide") && !app.fromFile }
     Box(Modifier.fillMaxSize().then(if (phone) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
@@ -148,7 +148,7 @@ private fun Main(app: AppModel) {
         Column(Modifier.fillMaxSize().padding(start = if (phone) 0.dp else RAIL)) {
             Box(Modifier.weight(1f)) {
                 val what = if (app.query.isNotEmpty()) "search" else app.page.name
-                Box(Modifier.fillMaxSize().onFocusChanged { inContent = it.hasFocus }.focusRequester(content).focusGroup()) { keep.SaveableStateProvider(what) {
+                Box(Modifier.fillMaxSize().onFocusChanged { println("DBG content ${it.hasFocus}"); inContent = it.hasFocus }.focusRequester(content).focusGroup()) { keep.SaveableStateProvider(what) {
                     val under = Modifier.statusBarsPadding().padding(top = top)
                     if (app.library == null) Waiting(under)
                     else if (app.query.isNotEmpty()) SearchPage(app, under)
