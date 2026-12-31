@@ -356,13 +356,44 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
     }
 }
 
+/**
+ * The fonts VLC may use for subtitles. By itself it reads every font on the device the first time (over 200 files with
+ * all their characters on newer Android versions: a minute or more before the first film starts). A few are enough: one for
+ * each script. The big one for Chinese, Japanese and Korean is only there when it's needed.
+ */
+object VlcFonts {
+    private val SCRIPTS = listOf("naskharabic", "hebrew", "thai", "devanagari", "bengali", "tamil", "telugu", "armenian", "georgian", "gurmukhi", "gujarati", "kannada", "malayalam", "sinhala", "khmer", "lao", "myanmar", "ethiopic")
+    private var ready: Boolean? = null
+    /** [asian]: with Chinese, Japanese and Korean characters */
+    @Synchronized fun prepare(c: Context, asian: Boolean) {
+        if (ready == asian) return
+        try {
+            val dir = java.io.File(c.noBackupFilesDir, "vlcfonts"); val fonts = java.io.File(dir, if (asian) "all" else "some"); val conf = java.io.File(dir, "${fonts.name}.conf"); val mark = java.io.File(fonts, "for")
+            if (!conf.exists() || !mark.exists() || mark.readText() != android.os.Build.FINGERPRINT) {
+                fonts.deleteRecursively(); fonts.mkdirs()
+                val all = java.io.File("/system/fonts").listFiles().orEmpty().associateBy { it.name.lowercase() }
+                fun one(vararg starts: String) = starts.firstNotNullOfOrNull { s -> all.entries.filter { it.key.startsWith(s) && "bold" !in it.key && "italic" !in it.key }.minByOrNull { it.value.length() }?.value }
+                val l = listOf(one("roboto-regular", "robotostatic-regular", "roboto", "droidsans.")) + SCRIPTS.map { one("notosans$it-", "noto$it-", "notosans$it", "noto$it", "droidsans$it") } + (if (asian) listOf(one("notosanscjk", "droidsansfallback")) else emptyList())
+                if (l.first() == null) return   // an unusual device: leave it to VLC
+                for (f in l.filterNotNull().distinct()) android.system.Os.symlink(f.path, java.io.File(fonts, f.name).path)
+                conf.writeText("<?xml version=\"1.0\"?><fontconfig><dir>${fonts.path}</dir><cachedir>${java.io.File(dir, "cache").path}</cachedir><alias><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias></fontconfig>")
+                mark.writeText(android.os.Build.FINGERPRINT)
+            }
+            android.system.Os.setenv("FONTCONFIG_FILE", conf.path, true); ready = asian
+        } catch (e: Throwable) { Diag.log(c, "fonts: $e") }
+    }
+    private val ASIAN = setOf("zh", "ja", "ko", "chi", "zho", "jpn", "kor")
+    /** does someone here read one of them? */
+    fun asian(vararg languages: String) = languages.any { it.lowercase().take(3).trim('-', '_') in ASIAN } || java.util.Locale.getDefault().language in ASIAN
+}
+
 /* ================================================================== */
 /*  VLC engine (libVLC) — plays AVI, WMV, FLV and anything else        */
 /* ================================================================== */
-class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l: EngineListener, subScale: Float = 1f, subBg: String = "shadow", passthrough: Boolean = false, sound: Int = 0) : Engine {
+class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l: EngineListener, subScale: Float = 1f, subBg: String = "shadow", passthrough: Boolean = false, sound: Int = 0, languages: Array<String> = emptyArray()) : Engine {
     override val name = "VLC"
     private val main = Handler(Looper.getMainLooper())
-    private val vlc = LibVLC(ctx, arrayListOf("-vv", "--network-caching=2000", "--http-reconnect", "--audio-time-stretch",
+    private val vlc = LibVLC(ctx.also { if (Bench.fonts != "off") VlcFonts.prepare(it, Bench.fonts == "all" || VlcFonts.asian(*languages)) }, arrayListOf("--network-caching=2000", "--http-reconnect", "--audio-time-stretch",
         "--sub-text-scale=${(subScale * 100).toInt()}") + (if (passthrough) listOf("--spdif") else Sound.vlcOptions(sound)) + when (subBg) {
             "box" -> listOf("--freetype-background-opacity=200", "--freetype-background-color=0")
             "none" -> listOf("--freetype-outline-thickness=2")

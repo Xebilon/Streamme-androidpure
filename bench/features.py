@@ -138,7 +138,7 @@ def part_b():
         sh('device_config put activity_manager data_sync_fgs_timeout_duration 20000'); start(); time.sleep(6); bench('closeall'); bench('page|LIVE'); time.sleep(3); n = find('Slow Start'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(3); tap('^Record'); time.sleep(6); say('   ', sh('dumpsys activity services app.streamme | grep -E "isForeground|foregroundServiceType" | head -3')); key(3); time.sleep(70); c = check_crash('recording too long'); say('   ', prefs('recordings')[-300:]); sh('device_config delete activity_manager data_sync_fgs_timeout_duration'); return not c
     @test('reminder is still there after a restart')
     def _(t):
-        a = sh('dumpsys alarm | grep -iE "streamme" | grep -vi record | head -6'); say('   alarms now:', a); return 'emind' in a or a
+        a = sh('dumpsys alarm | grep -iE "streamme" | grep -vi record | head -6'); say('   alarms now:', a); return 'REMIND' in a or a
     @test('download a film')
     def _(t):
         start(); log.wait('home-shown', 40, t); time.sleep(4); bench('closeall'); bench('feat|downloads|1'); bench('open|movie:3'); time.sleep(3); r = tap('^Download'); time.sleep(14); p = prefs('downloads'); shot('download'); home(); say('   ', p[-420:]); return 'done' in p or p[-300:]
@@ -224,7 +224,7 @@ def part_d():
         bench('feat|xmltv|1'); home(); bench('ownguide|' + HOST + '/guide.xml.gz'); r = log.wait('ownguide', 90, t); say('   ', r); return bool(r and 'failed=0' in r[1]) or r
     @test('a second provider')
     def _(t):
-        bench('feat|prov2|1'); bench('second|' + HOST.replace('10.0.2.2', '10.0.2.2') + '|medium|pass'); r = log.wait('second ', 60, t); say('   ', r); r2 = log.wait('refreshed|home-shown', 60, r[0] if r else t); bench('state'); time.sleep(1); say('   ', since(t)[-3:]); return bool(r and 'ok' in r[1]) or r
+        bench('feat|prov2|1'); bench('second|' + HOST.replace('10.0.2.2', '10.0.2.2') + '|medium|pass'); r = log.wait('^second ', 60, t); say('   ', r); r2 = log.wait('refreshed|home-shown', 60, r[0] if r else t); bench('state'); time.sleep(1); say('   ', since(t)[-3:]); return bool(r and 'ok' in r[1]) or r
     @test('backup and bring back')
     def _(t): bench('backup'); r = log.wait('backup ', 20, t); say('   ', r); return bool(r and 'restored=' in r[1] and 'null' not in r[1])
     @test('Ask StreamMe')

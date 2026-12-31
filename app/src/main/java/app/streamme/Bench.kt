@@ -57,6 +57,7 @@ object Bench {
                     "multi" -> app.library!!.channel(x[1])?.let { app.multiView(it) }
                     "remind" -> Reminders.set(app.ctx, "{\"id\":\"test1\",\"at\":${System.currentTimeMillis() + 7_200_000},\"title\":\"T\",\"text\":\"t\",\"key\":\"live:1\"}")
                     "pin" -> { if (!app.saved.hasPin) app.setPin("1234"); app.open(Overlay.AskPin("Type the PIN") { mark("pin ok") }) }
+                    "fonts" -> { fonts = x[1]; vlc = x[2] == "1" }
                     "age" -> aged = x[1].toLong()
                     "ownguide" -> app.scope.launch { try { val d = app.ownGuides.update(listOf(x[1])); mark("ownguide matched=${d.map.size} in=${d.inGuide} programmes=${d.listed} failed=${d.failed.size}") } catch (e: Exception) { mark("ownguide error $e") } }
                     "second" -> app.scope.launch { mark("second " + (app.setSecond(x[1], x[2], x[3], "Other") ?: "ok")) }
@@ -71,6 +72,7 @@ object Bench {
         }, IntentFilter("app.streamme.BENCH"), ContextCompat.RECEIVER_EXPORTED)
     }
     @Volatile var asked = 0L
+    @Volatile var fonts = ""; @Volatile var vlc = false
     @Volatile var aged = 0L
     fun answer(what: String) { if (asked > 0) { mark("$what ms=${SystemClock.elapsedRealtime() - asked}"); asked = 0 } }
     fun heap(s: String) { val r = Runtime.getRuntime(); mark("heap $s java=${(r.totalMemory() - r.freeMemory()) / 1048576}MB max=${r.maxMemory() / 1048576}MB native=${Debug.getNativeHeapAllocatedSize() / 1048576}MB") }

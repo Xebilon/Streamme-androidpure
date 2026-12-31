@@ -41,3 +41,14 @@ if P == 'key':
     def put(f): r = run(['adb', 'install', '-r', '/tmp/app/' + f], 300); o = (r.stdout + r.stderr).strip()[-200:]; say('API', api, 'install', f, '->', o); return 'Success' in o
     a = put('app-newkey.apk'); log.clear(); start(); r = log.wait('home-shown', 60); bench('state'); time.sleep(1); say('after the change of key', a, r, log.marks()[-1:]); b = put('app-release.apk'); say('RESULT key', api, 'new over old:', a, 'things kept:', bool(r), 'old over new refused:', not b)
     stop(); sh(f'pm uninstall {PKG}'); say('RESULT key', api, 'fresh install:', put('app-newkey.apk')); start(); time.sleep(4); say('runs', bool(pid()), check_crash('key'))
+if P == 'vlc':
+    setup(); say(sh('ls /system/fonts | wc -l; ls -laS /system/fonts | head -8'))
+    for mode in ('', 'all', 'off'):
+        sh(f'pm clear {PKG}'); signin('small'); bench(f'fonts|{mode}|0'); time.sleep(1); x = []
+        for i in range(2):
+            t = uptime(); bench('play|movie:3'); r = log.wait('^playing', 150, t - 200); x.append(r[0] - t if r else None); time.sleep(3)
+            if i == 0: shot('avi-' + (mode or 'some'))
+            key(4, 4, wait=1.5); bench('closeall')
+            if i == 0: stop(); start(); log.wait('home-shown', 40, uptime() - 300); time.sleep(3); bench(f'fonts|{mode}|0'); time.sleep(1)
+        say('RESULT vlc fonts', mode or 'some', x, check_crash('vlc'), sh(f'ls /data/data/{PKG}/no_backup/vlcfonts/* | tr "\n" " "')[:900])
+        bench(f'fonts|{mode}|1'); t = uptime(); bench('play|movie:2'); log.wait('^playing', 60, t - 200); time.sleep(3); press('btnSubs'); shot('menu-' + (mode or 'some')); key(20, 20, 20, 66, wait=.6); time.sleep(6); shot('subs-' + (mode or 'some'), 640); say([y for a, y in log.marks()][-5:]); key(4, 4, wait=1); stop()
