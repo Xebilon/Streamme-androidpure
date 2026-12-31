@@ -183,7 +183,7 @@ private fun AppSection(app: AppModel, p: Palette, close: () -> Unit) {
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) try { file = app.ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() }.toString(Charsets.UTF_8) } catch (_: Exception) { app.toast("Couldn’t open that file") } }
     Buttons { Btn("Save backup", icon = Icons.download) { try { save.launch("StreamMe-backup.json") } catch (_: Exception) { app.toast("This device has no file picker.") } }; Btn("Restore from file") { try { restore.launch("*/*") } catch (_: Exception) { app.toast("This device has no file picker.") } } }
     file?.let { f -> Label("Restore this backup? It replaces your profiles, My List, history, categories, reminders and settings on this device.", Modifier.padding(top = 10.dp), 14.sp); Buttons { Btn("Restore", look = Look.PRIMARY) { app.restore(f); file = null }; Btn("Cancel") { file = null } } }
-    Muted("A backup can have sign-in details in it (such as a second provider’s), so keep it private.", Modifier.padding(top = 6.dp), 12.5.sp)
+    Muted("A backup has no passwords in it: after restoring on another device, type a second provider’s password again. It does show what you watch, so keep it private.", Modifier.padding(top = 6.dp), 12.5.sp)
     Heading("Watch history"); var sure by remember { mutableStateOf(false) }; Buttons { if (sure) { Btn("Yes, clear it", look = Look.PRIMARY) { app.clearHistory(); sure = false }; Btn("Keep it") { sure = false } } else Btn("Clear watch history") { sure = true } }
     Heading("Help"); Muted("If something doesn’t work, copy a short report to send along. It has no passwords or account names.")
     Switches("tips", "offline")

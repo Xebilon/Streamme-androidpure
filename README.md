@@ -314,10 +314,10 @@ Settings open from the gear in the menu on the left (on a phone, at the top), or
 
 ## Privacy
 
-- Your sign-in, lists, history and settings are stored **only on your device**.
+- Your sign-in, lists, history and settings are stored **only on your device**. They are left out of Google's backup in the cloud, and signing out removes the password and everything that uses it.
 - The app talks to **your provider's server**, loads the poster and backdrop images that the provider's data points to, asks **GitHub** whether there's a new version. For *Skip intro* it asks **TheIntroDB** about the episode you're watching (the series' TMDB number, season and episode only). *Play on your TV* stays on your home network. Nothing else.
 - No accounts, no analytics, no ads, no tracking.
-- *Backup* writes a file that you control. It can contain sign-in details (such as a second provider's), so keep it private.
+- *Backup* writes a file that you control. It has no passwords in it: after restoring it on another device you type a second provider's password again. It does show what you watch, so keep it private.
 - Downloads are stored in the app's own folder on the device and are deleted with the app.
 - **Casting** needs no account: the Chromecast plays the stream straight from your provider. It uses Google's own media receiver on the Chromecast and Google Play services on the phone.
 - **Set up from your phone** runs a small page on the TV only while that screen is open. It's protected by a one-time code, only works on your home network, and stops after use, after 10 minutes, or after five wrong codes.
@@ -498,10 +498,10 @@ gradle :app:assembleRelease        # Gradle 8.14
 
 Every push to `main` runs the tests, draws the main screens with a made-up provider, and builds a test APK (`check.yml`, under *Actions*). Nothing is published by itself.
 
-A **release** is made by hand: *Actions → Publish a release → Run workflow* (`build.yml`). It is named after `version.txt` (for example *StreamMe 1.0*, with `StreamMe-1.0.apk`), with the text from `RELEASE_NOTES.md` as its "What's new", and it stops if `version.txt` wasn't raised since the last release. Tags are `build-N`, and the build number is the Android version code, so each release installs over the previous one.
+A **release** is made by hand: *Actions → Publish a release → Run workflow* (`build.yml`). It is named after `version.txt` (for example *StreamMe 1.1*, with `StreamMe-1.1.apk`), with the text from `RELEASE_NOTES.md` as its "What's new", and it stops if `version.txt` wasn't raised since the last release. Tags are `build-N`, and the build number is the Android version code, so each release installs over the previous one.
 
 > [!NOTE]
-> The signing key is in the repository on purpose, so that every build, whoever builds it, can update an installed copy. It is only suitable for a sideloaded app. Use your own key if you publish a fork.
+> Releases from 1.1 on are signed with a secret key, which is in the repository's secret `STREAMME_KEY` and nowhere in the code. The key in `app/reelbox.keystore` is only for test builds: version 1.0 was signed with it, so releases also carry a note that hands over from that key to the secret one (`.github/sign.sh`). That lets 1.1 install over 1.0. After that, Android 9 and newer only accept updates with the secret key; Android 8 and older don't know such notes and still look at the old key. If you publish a fork, use a key of your own.
 
 ## Project layout
 
