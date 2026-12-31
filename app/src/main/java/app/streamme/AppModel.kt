@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.reelbox.BuildConfig
+import app.reelbox.CastMedia
 import app.reelbox.Diag
 import app.reelbox.Downloads
 import app.reelbox.Episodes
@@ -51,6 +52,8 @@ class Mine(val list: List<String>, val history: Map<String, Watched>, val goOn: 
 class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: File = ctx.filesDir, val tv: Boolean = ctx.isTvDevice()) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val writer = Executors.newSingleThreadExecutor()
+    /** small jobs with files, one after the other */
+    fun later(job: () -> Unit) { writer.execute(job) }
     private val libraryDir = File(dir, "library")
     val store = Store(File(dir, "streamme.json")) { writer.execute(it) }
 
@@ -58,6 +61,12 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     var steps by mutableStateOf<List<Step>>(emptyList()); private set
     var signInError by mutableStateOf(""); private set
     var library by mutableStateOf<Library?>(null); private set
+    /** the library by genre, people and film series */
+    var catalog by mutableStateOf<Catalog?>(null); private set
+    val learner = Learner(this); val ownGuides = OwnGuides(this, http); val tvLink = TvLink(this)
+    /** the app is on the screen, and nothing is playing */
+    var visible = true
+    val watching: Boolean get() = Recorder.watching
     var mine by mutableStateOf(Mine(emptyList(), emptyMap(), emptyList())); private set
     var profile by mutableStateOf(Profile("main", "Me")); private set
     var info by mutableStateOf<AccountInfo?>(null); private set
@@ -79,6 +88,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     val category = mutableStateMapOf<String, String>()
     var lastChannel by mutableStateOf(""); private set
     private var channelBefore = ""
+    /** the channel you watched before this one */
+    val channelBack: ChannelCard? get() { lastChannel; return library?.channel(channelBefore) }
 
     /** how many times a button was pressed on the remote */
     var keys = 0
@@ -107,7 +118,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
             else -> java.text.SimpleDateFormat("EEEE d MMMM", english).format(Date(ms))
         }
     }
-    fun open(o: Overlay) { overlays.add(o) }
+    fun open(o: Overlay) { if (query.isNotEmpty() && o is Overlay.Details) remember(query); overlays.add(o) }
+    fun changed() { changes++ }
     fun close(o: Overlay) { overlays.remove(o) }
     fun go(p: Page) { query = ""; page = p }
 
@@ -120,10 +132,11 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         if (f.only.isNotEmpty() && (f.only == "tv") != tv) return false
         if (f.needs != null && !has(f.needs)) return false
         return when (id) {
-            "merge" -> pref("merge") != "off"; "chanMerge" -> pref("chanVer") != "off"; "dataSaver" -> pref("dataSaver") != "off"; "bgAudio" -> pref("bgAudio") == "on"
-            else -> store["feat"].asMap()[id] as? Boolean ?: Features.default(f, tv)
+            "merge" -> pref("merge") != "off"; "chanMerge" -> pref("chanVer") != "off"; "dataSaver" -> pref("dataSaver") != "off"; "bgAudio" -> pref("bgAudio") == "on"; "cast" -> canCast && stored(f)
+            else -> stored(f)
         }
     }
+    private fun stored(f: Feature) = store["feat"].asMap()[f.id] as? Boolean ?: Features.default(f, tv)
     fun turn(id: String, on: Boolean) {
         when (id) {
             "merge", "dataSaver", "bgAudio" -> setPref(id, if (on) "on" else "off")
@@ -131,7 +144,15 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
             else -> store["feat"] = store["feat"].asMap() + (id to on)
         }
         changes++
-        if (id == "countries") rebuildSoon()
+        if (id == "countries" || id == "kids") rebuildSoon()
+        if (stage == Stage.READY) when (id) {
+            "xmltv" -> { ownGuides.apply(); if (on && ownGuides.urls.isEmpty()) open(Overlay.OwnGuideSetup) }
+            "prov2" -> { guide = newGuide(); if (on && secondAccount() == null) open(Overlay.SecondProvider) else refresh(true) }
+            "genreFilter", "ask" -> if (on) learner.start()
+            "reminders", "guide" -> for (r in reminders()) if (has("reminders")) remind(r) else Reminders.cancel(ctx, r.str("id"))
+        }
+        if (id == "subSearch" && on && subtitleSites().isEmpty()) open(Overlay.SubtitleSites)
+        if (id == "playOnTv") tvLink.listen(on)
         if (id == "bootStart") when (app.reelbox.BootStart.set(ctx, on)) {
             "askOverlay" -> { toast("Allow StreamMe to show over other apps, so it can open when the box starts."); try { ctx.startActivity(app.reelbox.BootStart.overlayIntent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
             "unavailable" -> toast("This TV box doesn’t let apps start by themselves.")
@@ -139,14 +160,18 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         if (id == "newEps") watchEpisodes()
         syncOutside()
     }
-    fun resetFeatures() { store["feat"] = null; store["prefs"] = store["prefs"].asMap() - setOf("merge", "chanVer", "dataSaver", "bgAudio"); changes++; rebuildSoon() }
+    /** the ones this device can do */
+    fun features(): List<Feature> = Features.all(tv).filter { (it.id != "cast" || canCast) && (it.id != "voice" || voice != null) }
+    fun resetFeatures() { store["feat"] = null; store["prefs"] = store["prefs"].asMap() - setOf("merge", "chanVer", "dataSaver", "bgAudio"); changes++; if (stage == Stage.READY) ownGuides.apply(); tvLink.listen(true); rebuildSoon() }
+    /** one button for when something new misbehaves */
+    fun betaOff(): Int { val l = Features.all(tv).filter { it.beta && has(it.id) }; store["feat"] = store["feat"].asMap() + l.associate { it.id to false }; changes++; ownGuides.apply(); tvLink.listen(false); rebuildSoon(); syncOutside(); return l.size }
     fun saverOn(): Boolean = has("dataSaver") && Diag.isMetered(ctx)
 
     /* ---------- starting and signing in ---------- */
     fun start() {
         if (stage != Stage.START) return
         PlaySession.onPlayed = { json -> scope.launch { played(json) } }
-        scope.launch { while (true) { delay(30_000); minute = System.currentTimeMillis() } }
+        scope.launch { while (true) { delay(30_000); minute = System.currentTimeMillis(); if (stage == Stage.READY) { checkReminders(); dimIfQuiet(); if (visible) { refreshIfOld(); ownGuides.daily() } } } }
         val l = store["login"].asMap()
         val file = l["fileMode"] == true; val a = Account(l.str("server"), l.str("user"), l.str("pass"))
         if (!file && (a.server.isEmpty() || a.user.isEmpty() || a.pass.isEmpty())) { stage = Stage.SIGN_IN; return }
@@ -163,10 +188,49 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
 
     private fun use(a: Account, file: Boolean) {
         account = a; fromFile = file; saved = Saved(store, a.id) { System.currentTimeMillis() }; info = savedInfo()
-        val backups = store["settings"].asMap()["backups"].asList().map { it.toString() }
-        api = Api(http, a, backups) { s -> toast("The server wasn’t answering, so StreamMe switched to ${s.substringAfter("://")}") }
-        guide = GuideSource(api, { library!! }, { System.currentTimeMillis() }); shows.clear()
+        api = newApi(); guide = newGuide(); shows.clear()
     }
+    private fun newApi(): Api {
+        val backups = store["settings"].asMap()["backups"].asList().map { it.toString() }; val safe = secureAddress
+        return Api(http, if (safe.isEmpty()) account else account.copy(server = safe), if (safe.isEmpty()) backups else listOf(account.server) + backups) { s -> toast("The server wasn’t answering, so StreamMe switched to ${s.substringAfter("://")}") }
+    }
+    private fun newGuide() = GuideSource(api, { library!! }, { System.currentTimeMillis() }).also { it.own = if (::guide.isInitialized) guide.own else null; it.picks = if (::guide.isInitialized) guide.picks else emptyMap() }
+
+    /* ---------- a secure connection, when the server offers one ---------- */
+    val secureAddress: String get() { changes; return if (fromFile) "" else store["secure:${account.id}"] as? String ?: "" }
+    val canBeSecure: Boolean get() = secureAddress.isNotEmpty() || !fromFile && account.server.startsWith("http://") && info?.secure.orEmpty().isNotEmpty()
+    fun setSecure(on: Boolean) {
+        fun use(address: String?) { store["secure:${account.id}"] = address; api = newApi(); guide = newGuide(); changes++ }
+        if (!on) { use(null); toast("Back to the normal connection"); return }
+        val address = info?.secure.orEmpty(); if (address.isEmpty()) return
+        scope.launch {
+            try { Api(http, account.copy(server = address)).account(System.currentTimeMillis()); use(address); toast("Using a secure connection") }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { toast("The secure address didn’t answer, so the normal one stays") }
+        }
+    }
+
+    /* ---------- a second provider: only extra versions of what you have ---------- */
+    fun secondAccount(): Account? { changes; return (store["prov2:${account.id}"] as? Map<*, *>)?.let { Account(it.str("server"), it.str("user"), it.str("pass")) }?.takeIf { it.server.isNotEmpty() && it.user.isNotEmpty() } }
+    val second: Account? get() = if (fromFile || !has("prov2")) null else secondAccount()
+    val secondName: String get() = store["prov2:${account.id}"].asMap().str("name").ifEmpty { "Backup provider" }
+    fun accountFor(id: String): Account = if (Backup.isBackup(id)) second ?: api.current else api.current
+    fun apiFor(id: String): Api = if (Backup.isBackup(id)) second?.let { Api(http, it) } ?: api else api
+    /** null when it worked, else what's wrong */
+    suspend fun setSecond(server: String, user: String, pass: String, name: String): String? {
+        val a = Account.parse(server, user, pass); if (a == null || a.user.isEmpty()) return "Fill in the server address and the username."
+        if (a.id == account.id) return "That’s your main account."
+        val i = try { Api(http, a).account(System.currentTimeMillis()) } catch (e: CancellationException) { throw e } catch (e: Exception) { return if (e is UserError) "The second provider didn’t accept the user name or password." else "Couldn’t reach that server." }
+        store.setAll(mapOf("prov2:${account.id}" to mapOf("server" to a.server, "user" to a.user, "pass" to a.pass, "name" to name.trim()), "prov2max:${account.id}" to i.maxConnections)); changes++
+        toast("Updating the library with the second provider…"); refresh(true); return null
+    }
+    fun removeSecond() { store.setAll(mapOf("prov2:${account.id}" to null, "prov2max:${account.id}" to null)); turn("prov2", false) }
+    /** how many streams at once, with the second provider's own */
+    val streams: Int get() = (info?.maxConnections ?: 0) + if (second != null) (store["prov2max:${account.id}"] as? Number)?.toInt() ?: 0 else 0
+
+    /* ---------- subtitles from the internet: your own accounts ---------- */
+    fun subtitleSites(): List<String> { changes; val c = store["subweb"].asMap(); return listOfNotNull(if (c.str("subdl").isNotEmpty()) "SubDL" else null, if (c.str("osKey").isNotEmpty()) "OpenSubtitles" else null) }
+    fun subtitleLanguages(): List<String> { val own = Locale.getDefault().language.take(2).lowercase(Locale.ROOT); return store["subweb"].asMap().str("langs").ifEmpty { if (own == "en" || own.length != 2) "en" else "$own, en" }.lowercase(Locale.ROOT).split(Regex("[\\s,;]+")).filter { it.matches(Regex("[a-z]{2,3}(-[a-z]{2})?")) }.take(4) }
+    fun saveSubtitleSites(v: Map<String, String>) { store["subweb"] = v; changes++; toast("Saved") }
 
     fun signIn(server: String, user: String, pass: String, remember: Boolean) {
         val a = Account.parse(server, user, pass)
@@ -182,7 +246,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading?.cancel()
         loading = scope.launch {
             try {
-                val r = loader().load(api)
+                val r = loader().load(api, second?.let { Api(http, it) })
                 info = r.info; saveInfo()
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 ready(r.library)
@@ -209,38 +273,41 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         profile = saved.profiles(account.user).let { l -> l.firstOrNull { it.id == saved.profile } ?: l[0] }
         unlocked = false; page = Page.HOME; query = ""; overlays.clear()
         for (p in PAGES) category[p] = saved.lastCategory(p).ifEmpty { ALL }
-        build(raw); touch(); stage = Stage.READY
+        val f = libraryFile().path.removeSuffix(".bin"); ownGuides.open(File("$f.guide")); learner.open(File("$f.facts"))
+        build(raw); touch(); stage = Stage.READY; learner.start()
         syncOutside(); watchEpisodes(); for (r in reminders()) remind(r)
         val several = saved.profiles(account.user).size > 1
         if (several) open(Overlay.WhoIsWatching)
         else if (askCountries()) open(Overlay.CountryPicker(true))
         if (has("updates")) Updates.check(this, false)
         if (pref("startWith") == "live" && !several) lastWatchedChannel()?.let { play(it) }
+        if (store["tourDone"] == null) { if (mine.list.isNotEmpty() || mine.history.isNotEmpty()) store["tourDone"] = 1L else if (overlays.isEmpty() && pendingOpen == null) open(Overlay.Tour) }
         pendingOpen?.let { pendingOpen = null; openKey(it) }
     }
 
     fun signOut() {
         loading?.cancel(); store["login"] = mapOf("server" to if (fromFile) "" else account.server, "user" to if (fromFile) "" else account.user, "remember" to false)
-        val f = libraryFile(); scope.launch(Dispatchers.IO) { f.delete() }
-        overlays.clear(); library = null; info = null; signInError = ""; stage = Stage.SIGN_IN
+        val f = libraryFile(); learner.close(); later { f.delete() }
+        overlays.clear(); library = null; catalog = null; info = null; signInError = ""; stage = Stage.SIGN_IN
         syncOutside()
     }
 
     private fun libraryFile(): File = File(libraryDir, MessageDigest.getInstance("SHA-1").digest(account.id.toByteArray()).joinToString("") { "%02x".format(it) } + ".bin")
     fun libraryBytes(): Long = libraryDir.listFiles()?.sumOf { it.length() } ?: 0
 
-    private fun saveInfo() { info?.let { store["info:${account.id}"] = mapOf("status" to it.status, "exp" to it.expiresAt, "max" to it.maxConnections, "formats" to it.formats, "skew" to it.clockSkew) } }
-    private fun savedInfo(): AccountInfo? = (store["info:${account.id}"] as? Map<*, *>)?.let { AccountInfo(it.str("status"), it.long("exp"), it.int("max"), 0, it["formats"].asList().map { f -> f.toString() }, it.long("skew")) }
+    private fun saveInfo() { info?.let { store["info:${account.id}"] = mapOf("status" to it.status, "exp" to it.expiresAt, "max" to it.maxConnections, "formats" to it.formats, "skew" to it.clockSkew, "secure" to it.secure) } }
+    private fun savedInfo(): AccountInfo? = (store["info:${account.id}"] as? Map<*, *>)?.let { AccountInfo(it.str("status"), it.long("exp"), it.int("max"), 0, it["formats"].asList().map { f -> f.toString() }, it.long("skew"), it.str("secure")) }
     private fun checkQuietly() { scope.launch { try { info = api.account(System.currentTimeMillis()); saveInfo() } catch (e: CancellationException) { throw e } catch (_: Exception) {} } }
 
     /* ---------- the library ---------- */
     fun refreshEvery(): Long = when (val v = pref("autoRefresh", "3")) { "off" -> Long.MAX_VALUE; else -> (v.toLongOrNull() ?: 3) * 3_600_000L }
     fun refresh(quiet: Boolean) {
-        if (updating || stage != Stage.READY || fromFile) return
+        if (updating || stage != Stage.READY || fromFile || quiet && watching) return
         updating = true
         scope.launch {
             try {
-                val r = Loader({ System.currentTimeMillis() }, ::date).load(api, before = library!!.raw)
+                val r = Loader({ System.currentTimeMillis() }, ::date).load(api, second?.let { Api(http, it) }, library!!.raw)
+                r.second?.let { store["prov2max:${account.id}"] = it.maxConnections }
                 r.info?.let { info = it; saveInfo() }
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 shows.clear(); guide.clear(); build(r.library); touch(); syncOutside()
@@ -249,27 +316,31 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
             finally { updating = false }
         }
     }
-    /** when you come back to the app: a new library if it's old, never on mobile data with the data saver on */
+    /** when you come back to the app */
     fun resumed() {
         minute = System.currentTimeMillis()
-        val lib = library ?: return
-        touch()
-        if (!saverOn() && online && System.currentTimeMillis() - lib.raw.savedAt > refreshEvery()) refresh(true)
+        if (library == null) return
+        touch(); refreshIfOld()
     }
+    /** a new library if it's old: never while you watch, and not on mobile data with the data saver on */
+    private fun refreshIfOld() { val at = library?.raw?.savedAt ?: return; if (!watching && !saverOn() && online && System.currentTimeMillis() - at > refreshEvery()) refresh(true) }
 
-    private suspend fun build(raw: RawLibrary) {
-        val p = profile; val open = unlocked; val saver = saverOn(); val chosen = chosenCountries()
+    private suspend fun build(all: RawLibrary) {
+        val p = if (has("kids")) profile else Profile(profile.id, profile.name, profile.color, profile.kids, profile.language)
+        val raw = if (second != null || all.channels.none { it.source == 2 } && all.movies.none { it.source == 2 }) all else RawLibrary(all.fromPlaylist, all.savedAt, all.categories, all.channels.filter { it.source == 1 }, all.movies.filter { it.source == 1 }, all.series)
+        val open = unlocked; val saver = saverOn(); val chosen = chosenCountries()
         library = withContext(Dispatchers.Default) {
             countries = Countries.ofCategories(raw)
             val out = if (chosen == null) emptySet() else countries.filterValues { if (it == Countries.OTHER) !chosen.second else it !in chosen.first }.keys
             Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver))
-        }
+        }.also { catalog = Catalog(it, learner.book) }
     }
     private var building: Job? = null
     fun rebuildSoon() { val raw = library?.raw ?: return; building?.cancel(); building = scope.launch { build(raw); touch() } }
 
     fun touch() {
         val s = saved; val h = s.history()
+        lastSeen = HashMap<String, Long>().also { m -> for ((k, t) in s.listTimes()) if (k.startsWith("series:")) m[k.substring(7)] = t; for (w in h) if (w.kind == "ep") m[w.seriesId] = maxOf(m[w.seriesId] ?: 0, w.at) }
         mine = Mine(s.list(), h.associateBy { it.key }, s.continueWatching().filter { w -> library?.let { l -> if (w.kind == "ep") l.title("series:" + w.seriesId) != null else l.title(w.key) != null } ?: true })
     }
 
@@ -292,7 +363,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         saved.setPin(pin); unlocked = false; changes++; rebuildSoon()
     }
     /** settings and other profiles are behind the PIN while a kids profile is in use */
-    fun behindPin(then: () -> Unit) { if (profile.kids && saved.hasPin && !unlocked) open(Overlay.AskPin("Type the PIN to go on") { then() }) else then() }
+    fun behindPin(then: () -> Unit) { if (profile.kids && has("kids") && saved.hasPin && !unlocked) open(Overlay.AskPin("Type the PIN to go on") { then() }) else then() }
 
     /* ---------- categories ---------- */
     fun choose(page: String, kind: Kind, id: String) { category[page] = id; saved.setLastCategory(page, id); if (!id.startsWith("__")) saved.usedCategory(kind, id); changes++ }
@@ -302,15 +373,14 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     fun setBackups(text: String) {
         val l = text.split(Regex("[\\s,]+")).filter { it.startsWith("http://") || it.startsWith("https://") }.map { it.trimEnd('/') }
         store["settings"] = store["settings"].asMap() + ("backups" to l)
-        api = Api(http, account, l) { s -> toast("The server wasn’t answering, so StreamMe switched to ${s.substringAfter("://")}") }
-        guide = GuideSource(api, { library!! }, { System.currentTimeMillis() })
+        api = newApi(); guide = newGuide()
     }
     var clearImages: (() -> Unit)? = null
     fun clearPictures() { clearImages?.invoke() }
     fun saveHome(order: List<String>, off: Set<String>) { saved.own("homeRows", mapOf("order" to order, "off" to off.toList())); changes++ }
     fun saveTheme(base: String, accent: String) { val t = mapOf("base" to base, "accent" to accent); saved.own("theme", t); if (profile.id == "main") store["theme"] = t; changes++ }
     fun hideNote(day: String) { store["expnote:${account.id}"] = day; changes++ }
-    fun lists(): List<ChannelList> { changes; return saved.ownValue("chanLists").asList().map { it.asMap() }.filter { it.str("id").isNotEmpty() }.map { m -> ChannelList(m.str("id"), m.str("name"), m["keys"].asList().map { it.toString() }) } }
+    fun lists(): List<ChannelList> { changes; return if (!has("chanLists")) emptyList() else saved.ownValue("chanLists").asList().map { it.asMap() }.filter { it.str("id").isNotEmpty() }.map { m -> ChannelList(m.str("id"), m.str("name"), m["keys"].asList().map { it.toString() }) } }
     fun saveLists(l: List<ChannelList>) { saved.own("chanLists", l.map { mapOf("id" to it.id, "name" to it.name, "keys" to it.keys) }); changes++ }
 
     fun channels(category: String): List<ChannelCard> {
@@ -327,7 +397,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
     fun titles(kind: Kind, category: String): List<TitleCard> {
         val l = library ?: return emptyList()
-        return when (category) { ALL -> l.titles(kind); FAVORITES -> mine.list.filter { it.startsWith(kind.id + ":") }.mapNotNull { l.title(it) }.distinct(); else -> l.titlesIn(kind, category) }
+        return when { category.startsWith(GENRE) -> catalog?.genreRows(kind)?.firstOrNull { it.first == category.substring(GENRE.length) }?.second.orEmpty(); category == ALL -> l.titles(kind); category == FAVORITES -> mine.list.filter { it.startsWith(kind.id + ":") }.mapNotNull { l.title(it) }.distinct(); else -> l.titlesIn(kind, category) }
     }
 
     /* ---------- My List, history ---------- */
@@ -347,15 +417,53 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
     fun forget(keys: Set<String>) { saved.forget(keys); touch(); syncOutside() }
     fun clearHistory() { saved.clearHistory(); touch(); syncOutside(); toast("Watch history cleared") }
+    fun joinTitles(a: TitleCard, b: TitleCard) { saved.joinTo(a.key, b.key); overlays.removeAll { it is Overlay.Details && it.key == a.key }; rebuildSoon(); toast("Joined. They’re one card now.") }
     fun hide(card: TitleCard) { saved.hide(card.versions.map { it.key }, true); rebuildSoon(); toast("Hidden. Show it again in Settings → Films and series.") }
     fun showHidden() { saved.hide(saved.hidden(), false); changes++; rebuildSoon() }
 
+    /** series you follow with episodes newer than the last time you watched */
+    fun hasNew(card: TitleCard): Boolean {
+        if (card.item.kind != Kind.SERIES || card.item.added <= 0) return false
+        val ids = card.versions.mapTo(HashSet()) { it.id }; val seen = lastSeen.entries.filter { it.key in ids }.maxOfOrNull { it.value } ?: return false
+        return card.item.added * 1000 > seen
+    }
+    private var lastSeen: Map<String, Long> = emptyMap()
+    fun watched(card: TitleCard) = card.versions.any { mine.history[it.key]?.finished == true }
+
+    /** something well rated that you haven't seen, leaning towards the genres you watch most */
+    fun surprise(from: List<TitleCard>) {
+        val cat = catalog ?: return; val l = library ?: return; val seen = mine.history.values.filter { it.kind != "live" }.mapNotNull { l.title(if (it.kind == "ep") "series:" + it.seriesId else it.key) }.distinct()
+        scope.launch { val c = withContext(Dispatchers.Default) { cat.surprise(from, seen, ::watched) }; if (c == null) toast("Nothing to suggest yet") else open(Overlay.Details(c.key)) }
+    }
+
+    /* ---------- searches ---------- */
+    fun searches(): List<String> { changes; return saved.ownValue("recentq").asList().map { it.toString() } }
+    fun remember(q: String) { val t = q.trim(); if (t.length >= 2) { saved.own("recentq", (listOf(t) + searches().filter { !it.equals(t, true) }).take(8)); changes++ } }
+    fun forgetSearches() { saved.own("recentq", null); changes++ }
+    val guideOn: Boolean get() = has("guide") && (library?.raw?.fromPlaylist != true || ownGuides.on)
+    /** your channels: favourites, your lists and the ones you watched, then the first ones */
+    fun yourChannels(max: Int): List<ChannelCard> { val l = library ?: return emptyList(); val own = channels(FAVORITES) + lists().flatMap { channels(LIST + it.id) } + channels(RECENT); return (own + if (own.size < 12) l.channels.take(60) else emptyList()).filter { !it.item.isHeading }.distinct().take(max) }
+    class Hit(val channel: ChannelCard, val programme: Programme)
+    /** programmes with these words in the title, channel by channel */
+    suspend fun findProgrammes(q: String, list: List<ChannelCard>, found: (List<Hit>, Int) -> Unit) {
+        val words = Text.norm(q).split(' ').filter { it.length > 1 }; val whole = Text.compact(Text.norm(q)); if (whole.length < 3) { found(emptyList(), list.size); return }
+        val hits = ArrayList<Hit>(); var n = 0
+        for (part in list.chunked(20)) {
+            kotlinx.coroutines.coroutineScope { for (c in part) launch { guide.upcoming(c.item.id, 24) } }
+            for (c in part) for (p in guide.known(c.item.id)) { val t = Text.norm(p.title); if ((p.end > now() || c.catchUp != null) && (words.all { it in t } || whole in Text.compact(t))) hits.add(Hit(c, p)) }
+            n += part.size; found(hits.sortedWith(compareBy({ it.programme.end <= now() }, { it.programme.start })), n)
+        }
+    }
+
     /* ---------- playing ---------- */
     private fun request(): PlayRequest {
-        val feat = LinkedHashMap<String, Any?>(); for (f in Features.all(tv)) feat[f.id] = has(f.id); for (id in Features.LATER) feat[id] = false
+        val feat = LinkedHashMap<String, Any?>(); for (f in Features.all(tv)) feat[f.id] = has(f.id); 
         val local = localFiles()
-        return PlayRequest(library!!, saved, api.current, info, accent = app.streamme.ui.accentFor(this), localFile = { local[it] }, extra = mapOf("feat" to feat))
+        val own = if (ownGuides.on) ownGuides.data else null; val picks = ownGuides.picks
+        return PlayRequest(library!!, saved, api.current, info, second, secondName, app.streamme.ui.accentFor(this), { local[it] }, if (own == null) null else { id -> (picks[id] ?: own.map[id])?.let { own.programmes[it] }.orEmpty() }, picks.keys, now(), outside() + ("feat" to feat))
     }
+    /** what the player needs for things outside the library: your TV and your subtitle sites */
+    private fun outside(): Map<String, Any?> = mapOf("tv" to tvLink.target?.raw, "maxCons" to (info?.maxConnections ?: 0), "subweb" to if (has("subSearch") && subtitleSites().isNotEmpty()) store["subweb"].asMap() + ("langs" to subtitleLanguages().joinToString(",")) else null)
     private fun show(json: String) {
         PlaySession.payload = json
         // the player is its own task, so it can carry on in picture-in-picture while you browse
@@ -364,13 +472,27 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
     fun play(card: ChannelCard, list: List<ChannelCard> = channels(category["live"] ?: ALL), version: Channel = card.item) {
         if (card.item.isHeading) return
+        if (query.isNotEmpty()) remember(query)
         if (lastChannel != card.key) { channelBefore = lastChannel; lastChannel = card.key }
         show(request().live(card, list, version, library?.channel(channelBefore)))
     }
-    fun play(card: TitleCard, version: Title? = null, from: Double? = null) {
+    fun play(card: TitleCard, version: Title? = null, from: Double? = null, sure: Boolean = false) {
         if (card.item.kind != Kind.MOVIE) { open(Overlay.Details(card.key)); return }
         if (version == null && card.versions.size > 1 && pref("verAsk", "ask") == "ask") { open(Overlay.Versions(card.key)); return }
-        show(request().movie(card, version ?: card.item, from))
+        val v = version ?: card.item
+        if (!sure && saverOn() && "4K" in v.tidy.quality) { open(Overlay.BigFilm(card.key, v.key, from)); return }
+        show(request().movie(card, v, from))
+    }
+    /** casts a film to a Chromecast; set while the app is on the screen of a phone that can */
+    var caster: ((CastMedia) -> Unit)? = null
+    var canCast by mutableStateOf(false)
+    /** what the Chromecast is doing, or empty */
+    var casting by mutableStateOf<Map<*, *>>(emptyMap())
+    fun castControl(what: String) = app.reelbox.Cast.control(ctx, what)
+    fun castState(json: String) { val o = Json.parseOrNull(json).asMap(); casting = if (o.str("state") in listOf("playing", "paused", "loading")) o else emptyMap<Any, Any>() }
+    fun cast(card: TitleCard, version: Title = card.item) {
+        val l = Xtream.movieLinks(version, accountFor(version.id))[0]
+        caster?.invoke(CastMedia(l.url, l.ext, card.name, listOf(card.year, library?.categoryName(Kind.MOVIE, version.cat).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), version.logo, false, ((mine.history[version.key]?.resume ?: 0.0) * 1000).toLong()))
     }
     fun play(card: TitleCard, series: Title, show: Xtream.Show, episode: Episode, from: Double? = null) = show(request().episode(card, series, show, episode, from))
     fun replay(card: ChannelCard, p: Programme) { request().replay(card, p, "${p.title} · ${day(p.start)} ${clock(p.start)}")?.let { show(it) } }
@@ -378,7 +500,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         val resume = hist?.let { mine.history[it.str("key")]?.resume } ?: 0.0
         val feat = Features.all(tv).associate { it.id to has(it.id) }
         show(Json.write(mapOf("kind" to "movie", "index" to 0, "items" to listOf(mapOf("key" to (hist?.str("key") ?: url), "title" to title, "sub" to sub, "urls" to listOf(mapOf("url" to url, "ext" to ext)), "resume" to (resume * 1000).toLong(), "hist" to hist)),
-            "prefs" to store["prefs"].asMap(), "feat" to feat, "accent" to app.streamme.ui.accentFor(this))))
+            "prefs" to store["prefs"].asMap(), "feat" to feat, "accent" to app.streamme.ui.accentFor(this)) + outside()))
     }
     /** goes on with something from Continue watching */
     fun goOn(w: Watched) {
@@ -413,11 +535,11 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         touch(); syncOutside()
     }
 
-    fun canMulti() = has("multiView") && !fromFile && (info?.maxConnections ?: 0) >= 2
+    fun canMulti() = has("multiView") && !fromFile && streams >= 2
     fun multiView(first: ChannelCard) {
         val list = (listOf(first) + channels(category["live"] ?: ALL).filter { !it.item.isHeading && it !== first }.take(600))
-        MultiSession.payload = Json.write(mapOf("n" to info!!.maxConnections.coerceIn(2, 4), "first" to first.key, "chans" to list.map { c ->
-            mapOf("key" to c.key, "name" to c.item.name, "num" to c.item.number, "urls" to Xtream.liveLinks(c.item, api.current, "auto", info?.formats.orEmpty()).map { mapOf("url" to it.url, "ext" to it.ext) }) }))
+        MultiSession.payload = Json.write(mapOf("n" to streams.coerceIn(2, 4), "first" to first.key, "chans" to list.map { c ->
+            mapOf("key" to c.key, "name" to c.item.name, "num" to c.item.number, "urls" to (listOf(c.item) + c.versions.filter { it.source == 2 }.take(1)).flatMap { v -> Xtream.liveLinks(v, accountFor(v.id), "auto", info?.formats.orEmpty()) }.map { mapOf("url" to it.url, "ext" to it.ext) }) }))
         MultiSession.onWatch = { key -> scope.launch { openKey(key) } }
         try { ctx.startActivity(Intent(ctx, MultiViewActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { toast("Couldn’t open multi-view") }
     }
@@ -448,9 +570,40 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     private fun remind(r: Map<*, *>) {
         if (has("reminders")) try { Reminders.set(ctx, Json.write(mapOf("id" to r.str("id"), "at" to r.long("start") - 60_000 - (info?.clockSkew ?: 0), "title" to "${r.str("title")} starts soon", "text" to "${r.str("ch")} · ${clock(r.long("start"))}", "key" to "live:" + r.str("sid")))) } catch (_: Exception) {}
     }
+    /** while StreamMe is open: a word a minute before, and (if you like) a countdown that switches to the channel */
+    private fun checkReminders() {
+        if (!has("reminders")) return
+        val l = saved.ownValue("reminders").asList().map { it.asMap() }; val at = now(); var changed = false
+        val out = l.filter { it.long("end") > at }.map { r ->
+            if (r["fired"] == true || r.long("start") - 60_000 > at) r
+            else { changed = true; if (visible || watching) { nudge(r); if (has("remSwitch")) scope.launch { delay(maxOf(0L, r.long("start") - now())); switchTo(r) } }; r + ("fired" to true) }
+        }
+        if (changed || out.size != l.size) { saved.own("reminders", out); changes++ }
+    }
+    /** a programme you asked to be reminded of, for the message on a phone */
+    var reminder by mutableStateOf<Map<*, *>?>(null)
+    private fun already(r: Map<*, *>) = watching && lastChannel == library?.channel("live:" + r.str("sid"))?.key
+    private fun nudge(r: Map<*, *>) { if (already(r) || watching) return; if (tv) { if (overlays.none { it is Overlay.Reminder }) open(Overlay.Reminder(r, false)) } else { reminder = r; scope.launch { delay(60_000); if (reminder === r) reminder = null } } }
+    private fun switchTo(r: Map<*, *>) {
+        val c = library?.channel("live:" + r.str("sid")) ?: return; if (already(r)) return; reminder = null
+        overlays.removeAll { it is Overlay.Reminder }
+        val ask = PlaySession.ask
+        if (watching) ask?.invoke(r.str("title"), "${r.str("ch")} · ${clock(r.long("start"))}") { scope.launch { play(c) } }
+        else if (visible) open(Overlay.Reminder(r, true))
+    }
     var askNotifications: (() -> Unit)? = null
     /** starts listening; null when this device has no speech input */
     var voice: (() -> Unit)? by mutableStateOf(null)
+    private var onVoice: ((String) -> Unit)? = null
+    fun listen(to: (String) -> Unit) { onVoice = to; voice?.invoke() }
+    fun heard(text: String) { val to = onVoice; onVoice = null; if (text.isNotBlank()) { if (to != null) to(text) else query = text } }
+
+    /** the last time a button was pressed or the screen touched: a TV dims its menus after a while */
+    private var lastTouch = System.currentTimeMillis()
+    var dimmed by mutableStateOf(false); private set
+    /** true: that press only woke the screen */
+    fun touched(): Boolean { lastTouch = System.currentTimeMillis(); val was = dimmed; dimmed = false; return was }
+    fun dimIfQuiet() { if (!tv || !has("dim") || stage != Stage.READY || !visible || watching) { lastTouch = System.currentTimeMillis(); dimmed = false } else if (System.currentTimeMillis() - lastTouch > 5 * 60_000) dimmed = true }
 
     fun recordings(): List<Map<*, *>> = try { Json.parse(Recorder.list(ctx)).asList().map { it.asMap() } } catch (_: Exception) { emptyList() }
     fun record(card: ChannelCard, p: Programme) {
@@ -458,7 +611,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         val kept = back != null && p.start > now() - maxOf(1, back.catchUpDays) * DAY + 3_600_000
         if (!kept && p.end <= now()) { toast("That programme has ended, and this channel has no catch-up."); return }
         val o = mapOf("id" to card.item.id.filter { it.isLetterOrDigit() } + "_" + p.start / 60000, "key" to card.key, "title" to p.title.ifEmpty { "Programme" }, "ch" to card.item.name, "start" to p.start - skew, "end" to p.end - skew,
-            "live" to card.item.url.ifEmpty { api.current.live(card.item.id, "ts") }, "arc" to if (kept) Guide.replayUrl(back!!, p, api.current) else "", "where" to pref("recWhere", "auto"), "maxCons" to (info?.maxConnections ?: 0))
+            "live" to card.item.url.ifEmpty { api.current.live(card.item.id, "ts") }, "arc" to if (kept) Guide.replayUrl(back!!, p, accountFor(back.id)) else "", "where" to pref("recWhere", "auto"), "maxCons" to (info?.maxConnections ?: 0))
         val ok = try { Recorder.add(ctx, Json.write(o)) } catch (e: Exception) { Diag.log(ctx, "record: ${e.message}"); false }
         askNotifications?.invoke()
         toast(if (!ok) "Couldn’t set the recording" else if (kept) "Recording ${p.title}: it’s copied from catch-up once it has ended." else "Recording ${p.title}" + if (info?.maxConnections == 1) ". Your account allows one stream at a time: watching something else can stop it." else "")
@@ -512,6 +665,21 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
 
     /* ---------- backups, and setting up a TV from a phone ---------- */
+    /** facts for a problem report: no passwords, names or server addresses */
+    fun report(): String {
+        val i = info; val l = library; val p = store["prefs"].asMap(); val settings = store["settings"].asMap()
+        var t = Diag.report(ctx, listOf("Screen: ${if (tv) "TV" else "phone or tablet"} · text size ${pref("uiScale", "m")}") + if (l == null) emptyList() else listOf(
+            "Account: ${i?.status ?: "?"} · streams ${i?.maxConnections ?: "?"} · ${if (fromFile) "playlist file" else if (l.raw.fromPlaylist) "playlist" else "account"}${if (secureAddress.isNotEmpty()) " · secure" else ""}${if (second != null) " · second provider" else ""} · backup addresses ${settings["backups"].asList().size} · clock offset ${(i?.clockSkew ?: 0) / 1000} s",
+            "Library: %,d channels, %,d movies, %,d series · shown %,d/%,d/%,d · updated ${(System.currentTimeMillis() - l.raw.savedAt) / 60_000} min ago".format(l.raw.channels.size, l.raw.movies.size, l.raw.series.size, l.channels.size, l.movies.size, l.series.size),
+            "Film details known: ${learner.book.size} · own guide ${if (ownGuides.on) "on, ${ownGuides.data?.map?.size ?: 0} channels" else "off"} · profiles ${profiles().size}${if (profile.kids) " (kids now)" else ""} · PIN ${if (saved.hasPin) "set" else "off"}",
+            "Settings: live ${settings.str("liveFmt").ifEmpty { "auto" }} · versions ${p.str("verAsk").ifEmpty { "ask" }}/${p.str("verLang").ifEmpty { "any" }}/${p.str("verQuality").ifEmpty { "4k" }} · picture ${p.str("picMode").ifEmpty { "fit" }}")
+            + "Features off: ${Features.all(tv).filter { !has(it.id) }.joinToString(", ") { it.id }.ifEmpty { "none" }}")
+        if (::account.isInitialized) for (x in listOf(account.user, account.pass, secondAccount()?.user.orEmpty(), secondAccount()?.pass.orEmpty())) if (x.length > 2) t = t.replace(x, "***")
+        return t
+    }
+    fun reportLink(): String { val e = { x: String -> Text.enc(x) }
+        return "https://github.com/${Updates.REPO}/issues/new?title=${e("[${if (tv) "Android TV" else "Android"} ${BuildConfig.VERSION_NAME}] ")}&body=${e("**What happened?**\n\n\n**What did you expect?**\n\n\n**Diagnostics**\n```\n${report().take(if (tv) 520 else 1300)}\n```\n")}" }
+
     fun backup(): String = saved.backup(account, java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(Date()))
     fun restore(text: String) {
         val n = saved.restore(text)
@@ -531,7 +699,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
 
     companion object {
         const val DAY = 86_400_000L
-        const val ALL = "__all"; const val FAVORITES = "__fav"; const val RECENT = "__recent"; const val CATCH_UP = "__arc"; const val LIST = "__l:"
+        const val ALL = "__all"; const val FAVORITES = "__fav"; const val RECENT = "__recent"; const val CATCH_UP = "__arc"; const val LIST = "__l:"; const val GENRE = "__g:"
         val PAGES = listOf("live", "movie", "series")
         val VERSION: String get() = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
         @SuppressLint("StaticFieldLeak") private var one: AppModel? = null   // (holds the application's own context, never a screen's)

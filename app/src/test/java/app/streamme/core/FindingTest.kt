@@ -1,0 +1,104 @@
+package app.streamme.core
+
+import java.io.File
+import java.io.IOException
+import java.io.Reader
+import java.io.StringReader
+import java.util.Random
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Filters, Ask StreamMe, film series, people and your own guide. */
+class FindingTest {
+    private val cats = mapOf(Kind.LIVE to listOf(Category("1", "SE | Sport")), Kind.MOVIE to listOf(Category("5", "EN | Drama"), Category("6", "SE | Komedi"), Category("7", "EN | New")), Kind.SERIES to listOf(Category("9", "Series")))
+    private fun film(id: Int, name: String, cat: String = "7", rating: Double = 7.0, added: Long = id.toLong()) = Title(Kind.MOVIE, "$id", name, "http://p/$id.jpg", cat, "mkv", rating = rating, added = added)
+    private val films = listOf(film(1, "Alien (1979)", rating = 8.5), film(2, "Aliens (1986)", rating = 8.4), film(3, "Alien 3 (1992)", rating = 6.4), film(4, "Alien: Covenant (2017)", rating = 6.4), film(5, "Blade Runner (1982)", rating = 8.1),
+        film(6, "SE - Sällskapsresan (1980)", "6", 7.9), film(7, "Jaws (1975)", rating = 8.0), film(8, "Notting Hill (1999)", "5", 7.2), film(9, "NF - The Irishman (2019)", rating = 7.8), film(10, "SE-4K - Dune (2021) (Svenskt Tal)", rating = 8.0))
+    private val shows = listOf(Title(Kind.SERIES, "1", "Friends", "http://p/f.jpg", "9", rating = 8.9, year = "1994", genre = "Comedy, Romance", cast = "Jennifer Aniston, Matt LeBlanc", director = "David Crane"),
+        Title(Kind.SERIES, "2", "The Wire", "http://p/w.jpg", "9", rating = 9.3, year = "2002", genre = "Crime & Drama", cast = "Dominic West", director = "David Simon"))
+    private val lib = Library.build(RawLibrary(false, 0, cats, emptyList(), films, shows))
+    private val book = FactBook().apply {
+        fun learn(id: Int, genre: String, year: String, min: Int, director: String, cast: String, plot: String = "") = learn(lib.title("movie:$id")!!, mapOf("genre" to genre, "releasedate" to "$year-05-05", "duration_secs" to min * 60, "director" to director, "cast" to cast, "plot" to plot))
+        learn(1, "Horror, Science Fiction", "1979", 117, "Ridley Scott", "Sigourney Weaver, Tom Skerritt", "A crew finds a strange ship."); learn(2, "Action, Sci-Fi", "1986", 137, "James Cameron", "Sigourney Weaver, Michael Biehn"); learn(3, "Sci-Fi / Horror", "1992", 114, "David Fincher", "Sigourney Weaver")
+        learn(5, "Sci-Fi, Thriller", "1982", 117, "Ridley Scott", "Harrison Ford"); learn(7, "Thriller", "1975", 124, "Steven Spielberg", "Roy Scheider", "A giant shark attacks a beach town."); learn(8, "Komedi, Romantik", "1999", 89, "Roger Michell", "Julia Roberts, Hugh Grant")
+    }
+    private val cat = Catalog(lib, book); private val seen = setOf("movie:5"); private val ask = Ask(cat, { it.key in seen }, 2026)
+    private fun say(vararg t: String): Ask.Answer { var before: Wish? = null; var a: Ask.Answer? = null; for (x in t) { a = ask.answer(ask.hear(x, before)); before = a.wish ?: before }; return a!! }
+    private fun Ask.Answer.names() = titles.map { it.name }
+
+    @Test fun genresHaveOneName() { assertEquals(listOf("Comedy", "Romance"), Genres.of("Komedi, Romantik")); assertEquals(listOf("Sci-Fi", "Fantasy"), Genres.of("Sci-Fi & Fantasy")); assertEquals("Adventure", Genres.find("SE | ÄVENTYR")); assertEquals("", Genres.find("Software")) }
+
+    @Test fun filmSeriesAreInOrder() {
+        assertEquals(listOf("Alien", "Alien 3", "Alien: Covenant"), cat.collection(lib.title("movie:1")!!).map { it.name })
+        assertEquals(listOf(1979, 1992, 2017), cat.collection(lib.title("movie:4")!!).map { cat.year(it) }); assertEquals("Alien", cat.collectionName(lib.title("movie:4")!!)); assertTrue(cat.collection(lib.title("movie:7")!!).isEmpty())
+    }
+
+    @Test fun filters() {
+        fun f(x: Filter, k: Kind = Kind.MOVIE) = lib.titles(k).filter { x.fits(it, cat) { c -> c.key in seen } }.map { it.name }.toSet()
+        assertEquals(setOf("Alien", "Alien 3"), f(Filter(genres = setOf("Sci-Fi", "Horror")))); assertEquals(setOf("Aliens", "Blade Runner"), f(Filter(genres = setOf("Sci-Fi"), notGenres = setOf("Horror"))))
+        assertEquals(setOf("Blade Runner", "Aliens", "Sällskapsresan"), f(Filter(from = 1980, to = 1989))); assertEquals(setOf("Notting Hill"), f(Filter(length = "short"))); assertEquals(setOf("Alien", "Blade Runner"), f(Filter(person = "ridley")))
+        assertEquals(setOf("Dune"), f(Filter(language = "sv-dub", fourK = true))); assertEquals(setOf("The Irishman"), f(Filter(service = "Netflix"))); assertFalse("Blade Runner" in f(Filter(unseen = true))); assertEquals(setOf("Friends"), f(Filter(genres = setOf("Comedy")), Kind.SERIES))
+        assertEquals(2, Filter(rating = 7, unseen = true).count); assertTrue(Filter(length = "mid").needsDetails); assertFalse(Filter(rating = 7).needsDetails)
+    }
+
+    @Test fun peopleAreFound() {
+        val more = cat.moreWith(lib.title("movie:1")!!, "Ridley Scott", "Sigourney Weaver, Tom Skerritt")
+        assertEquals(listOf("Sigourney Weaver"), more.map { it.first }); assertEquals(2, more[0].second.size)   // one other Ridley Scott film isn't a row
+        val r = Search.run(lib, "sigourney") { book.of(it)?.people.orEmpty() }; assertEquals(3, r.movies.size); assertEquals(1, Search.run(lib, "aniston").series.size)
+    }
+
+    @Test fun askUnderstands() {
+        assertEquals(setOf("Notting Hill", "Friends", "Sällskapsresan"), say("something funny").names().toSet())
+        assertEquals(listOf("Notting Hill"), say("a funny film from the 90s").names()); assertTrue(say("a funny film from the 90s").text.contains("comedy film from the 1990s"))
+        assertEquals(setOf("Alien", "Blade Runner"), say("films by Ridley Scott").names().toSet()); assertTrue(say("films by ridley scott").text.contains("by Ridley Scott"))
+        assertEquals(setOf("Aliens", "Alien 3", "Alien"), say("with Sigourney Weaver").names().toSet())
+        assertEquals(listOf("Jaws"), say("films about sharks").names()); assertEquals(listOf("Jaws"), say("sharks").names())
+        assertEquals(setOf("Blade Runner"), say("thrillers between 1980 and 1995").names().toSet()); assertEquals(listOf("Notting Hill"), say("short comedies").names())
+        assertEquals(setOf("Dune", "Sällskapsresan"), say("swedish films").names().toSet()); assertEquals("The Wire", say("top rated series").names().first())
+        val like = say("films like Alien").names(); assertEquals("Alien 3", like.first()); assertFalse("Alien" in like); assertTrue("Blade Runner" in like)
+        assertTrue(say("blorp zzyx").titles.isEmpty()); assertTrue(say("blorp zzyx").text.startsWith("I didn’t catch"))
+    }
+    @Test fun askIsNarrowedDown() {
+        assertEquals(listOf("Friends"), say("something funny", "only series").names()); assertEquals(setOf("Aliens", "Blade Runner"), say("sci-fi films", "not scary").names().toSet() - "Dune")
+        assertFalse("Blade Runner" in say("sci-fi films", "ones I haven't seen").names()); assertEquals(1990 to 1999, ask.hear("newer", Wish(from = 1980, to = 1989)).wish.let { it.from to it.to })
+        assertEquals(1, ask.hear("something else", Wish(genres = listOf("Comedy"))).wish.page)
+    }
+
+    @Test fun surpriseIsWellRatedAndUnseen() { val r = Random(1); repeat(50) { val c = cat.surprise(lib.movies, listOf(lib.title("movie:1")!!), { it.key in seen }, r)!!; assertTrue(c.rating >= 6 && c.key != "movie:5") }; assertNull(cat.surprise(lib.movies, emptyList(), { true })) }
+
+    @Test fun detailsAreKept() {
+        val f = File.createTempFile("facts", ".bin"); book.save(f); val b = FactBook(); b.load(f); assertEquals(book.size, b.size)
+        val x = b.of(lib.title("movie:8")!!)!!; assertEquals(listOf("Comedy", "Romance"), x.genres); assertEquals(89, x.minutes); assertEquals(listOf("roger michell", "julia roberts", "hugh grant"), x.people); f.writeText("x"); FactBook().load(f); f.delete()
+    }
+
+    /* ---------- your own guide ---------- */
+    private val xml = """<?xml version="1.0"?><!DOCTYPE tv SYSTEM "xmltv.dtd"><tv><channel id="svt1.se"><display-name lang="sv">SVT1</display-name></channel><channel id='X.4'><display-name>TV 4 &amp; Co</display-name></channel><channel id="other.uk"><display-name>BBC</display-name></channel>
+        <programme start="20270115080000 +0100" stop="20270115090000 +0100" channel="svt1.se"><title lang="sv">Morgon &#39;TV&#39;</title><sub-title>Del 2</sub-title><desc><![CDATA[Nyheter <b>och</b> väder]]></desc></programme>
+        <programme start="20270115090000 +0100" stop="20270115100000 +0100" channel="svt1.se"><title>Nästa</title></programme><programme start="20270115080000 +0100" stop="20270115090000 +0100" channel="other.uk"><title>News</title></programme></tv>"""
+    private val now = OwnGuide.time("20270115073000 +0000")
+    private val channels = listOf(Channel("1", "SE: SVT1 HD"), Channel("2", "NO| SVT1 FHD"), Channel("3", "Kanal 5", epgId = "k5.se"), Channel("4", "#### X ####"))
+    private class Web(val pages: Map<String, String>) : Http { override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T { val s = StringReader(pages[url] ?: throw IOException("gone")); return read(object : Reader() { override fun read(b: CharArray, o: Int, n: Int) = s.read(b, o, minOf(n, 7)); override fun close() = s.close() }) } }
+
+    @Test fun readsAnXmltvGuide() = runBlocking {
+        val g = OwnGuide.fetch(Web(mapOf("a" to xml)), listOf("a"), channels, emptyList(), now)
+        assertEquals(mapOf("1" to "svt1.se", "2" to "svt1.se"), g.map); assertEquals(3, g.inGuide); assertEquals(2, g.listed); assertEquals(setOf("svt1.se"), g.programmes.keys)
+        val p = g.programmes.getValue("svt1.se")[0]; assertEquals("Morgon 'TV': Del 2", p.title); assertEquals("Nyheter och väder", p.description); assertEquals(now - 30 * 60_000, p.start); assertEquals("TV 4 & Co", g.channels[1].second)
+        val f = File.createTempFile("own", ".bin"); g.save(f); val b = OwnGuide.load(f)!!; assertEquals(g.map, b.map); assertEquals("Nästa", b.programmes.getValue("svt1.se")[1].title); f.delete()
+        Unit
+    }
+    @Test fun laterGuidesFillTheGaps() = runBlocking {
+        val second = xml.replace("svt1.se", "k5.se").replace("SVT1", "Kanal 5")
+        val g = OwnGuide.fetch(Web(mapOf("a" to xml, "b" to second)), listOf("a", "gone", "b"), channels, listOf("3|other.uk"), now)
+        assertEquals("3|k5.se", g.map["3"]); assertEquals("svt1.se", g.map["1"]); assertTrue("3|other.uk" in g.programmes); assertFalse("other.uk" in g.programmes); assertEquals(listOf("gone"), g.failed)
+        try { OwnGuide.fetch(Web(mapOf("a" to "<html><body>Sign in to see this page, please</body></html>")), listOf("a"), channels, emptyList(), now); fail() } catch (_: IOException) {}
+    }
+    @Test fun ownGuideIsOnlyABackup() = runBlocking {
+        val g = OwnGuide.fetch(Web(mapOf("a" to xml)), listOf("a"), channels, emptyList(), now); val l = Library.build(RawLibrary(false, 0, cats, channels, emptyList(), emptyList()))
+        val answer = """{"epg_listings":[{"title":"UHJvdmlkZXI=","start_timestamp":"${now / 1000}","stop_timestamp":"${now / 1000 + 600}"}]}"""
+        val api = Api(object : Http { override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T = read(StringReader(if ("stream_id=1&" in url) answer else """{"epg_listings":[]}""")) }, Account("http://a", "b", "c"))
+        val s = GuideSource(api, { l }, { now }); s.own = g
+        assertEquals("Provider", s.upcoming("1")[0].title); assertEquals("Morgon 'TV': Del 2", s.upcoming("2")[0].title); assertEquals(true, s.hasOwn("1")); assertEquals(false, s.hasOwn("2"))
+        s.picks = mapOf("1" to "svt1.se"); assertEquals("Morgon 'TV': Del 2", s.upcoming("1")[0].title); assertEquals("Morgon 'TV': Del 2", s.known("1")[0].title)
+    }
+}

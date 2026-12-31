@@ -27,7 +27,7 @@ fun Poster(card: TitleCard, modifier: Modifier = Modifier, onFocus: ((Boolean) -
             Blank(card.name, Modifier.fillMaxSize()); Picture(card.pick { it.logo }, if (app.saverOn()) 185 else 342, Modifier.fillMaxSize())
             if (app.has("badges")) {
                 val done = card.item.kind == Kind.MOVIE && card.versions.any { app.mine.history[it.key]?.finished == true }
-                val text = if (done) "Watched" else if (card.versions.any { "4K" in it.tidy.quality }) "4K" else ""
+                val text = if (done) "Watched" else if (app.hasNew(card)) "New episodes" else if (card.versions.any { "4K" in it.tidy.quality }) "4K" else ""
                 if (text.isNotEmpty()) Box(Modifier.padding(7.dp).background(Color.Black.copy(alpha = .75f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) { Label(text.uppercase(), size = 10.sp, color = p.accent, weight = FontWeight.ExtraBold) }
             }
             if (card.rating > 0) Box(Modifier.align(Alignment.BottomEnd).padding(7.dp).background(Color.Black.copy(alpha = .7f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) { Label("★ " + stars(card.rating), size = 11.sp, color = p.gold, weight = FontWeight.Bold) }
@@ -62,7 +62,7 @@ fun GoOnCard(w: Watched, modifier: Modifier = Modifier, onFocus: ((Boolean) -> U
 /** What's on now and next on a channel. Asked for only when it's been on the screen for a moment. */
 @Composable
 fun nowOn(channelId: String, wait: Long = 250): Guide.Now {
-    val app = LocalApp.current; if (!app.has("guide") || app.fromFile) return Guide.Now(null, null)
+    val app = LocalApp.current; if (!app.guideOn) return Guide.Now(null, null)
     val list by produceState(app.guide.known(channelId), channelId, app.minute / 120_000, app.library) { delay(wait); value = app.guide.upcoming(channelId) }
     app.minute
     return Guide.nowNext(list, app.now())
@@ -73,7 +73,7 @@ fun NowCard(card: ChannelCard, modifier: Modifier = Modifier, list: List<Channel
     val app = LocalApp.current; val p = LocalPalette.current; val now = nowOn(card.item.id); val cur = now.current
     Column(modifier.width(236.dp).press(12.dp, grow = true, onFocus = onFocus, onLong = { app.open(Overlay.ChannelMenu(card.key)) }) { app.play(card, list) }.background(p.surface).padding(12.dp), Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Logo(card.item.logo, card.item.name); Label(card.item.name, Modifier.weight(1f), 14.sp, weight = FontWeight.SemiBold, lines = 2) }
-        Column { Label(cur?.title ?: if (app.has("guide")) "No guide info" else " ", size = 13.sp, color = if (cur == null) p.dim else p.text, lines = 1); Label(now.next?.let { "${app.clock(it.start)} ${it.title}" } ?: " ", size = 12.sp, color = p.dim, lines = 1) }
+        Column { Label(cur?.title ?: if (app.guideOn) "No guide info" else " ", size = 13.sp, color = if (cur == null) p.dim else p.text, lines = 1); Label(now.next?.let { "${app.clock(it.start)} ${it.title}" } ?: " ", size = 12.sp, color = p.dim, lines = 1) }
         Bar(cur?.let { Guide.progress(it, app.now()) } ?: 0f)
     }
 }

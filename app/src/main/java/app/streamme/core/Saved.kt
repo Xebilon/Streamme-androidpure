@@ -73,7 +73,8 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
 
     /* ---------- My List and favourite channels ---------- */
     fun list(): List<String> = store[own("fav")].asList().map { it.asMap().str("key") }.filter { it.isNotEmpty() }
-    fun inList(key: String) = key in list()
+    /** when each was added */
+    fun listTimes(): List<Pair<String, Long>> = store[own("fav")].asList().map { it.asMap() }.map { it.str("key") to it.long("t") }
     fun toggle(key: String): Boolean {
         val l = store[own("fav")].asList(); val on = l.none { it.asMap().str("key") == key }
         store[own("fav")] = if (on) listOf(mapOf("key" to key, "t" to now())) + l else l.filter { it.asMap().str("key") != key }

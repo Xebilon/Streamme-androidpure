@@ -1746,7 +1746,19 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         report()
     }
 
+    /** a programme with a reminder starts: from live TV it switches after ten seconds, from a film or an episode it asks */
+    private fun programmeStarts(title: String, about: String, yes: () -> Unit) {
+        if (isFinishing || inPip) return
+        var left = 10; val counts = isLive
+        fun text() = about + if (counts) "\nSwitching in $left s…" else "\nSwitch to it now?"
+        val d = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title).setMessage(text())
+            .setPositiveButton("Watch now") { _, _ -> yes() }.setNegativeButton(if (counts) "Stay here" else "Keep watching", null).show()
+        d.getButton(if (counts) AlertDialog.BUTTON_POSITIVE else AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+        if (counts) ui.postDelayed(object : Runnable { override fun run() { if (!d.isShowing) return; if (--left <= 0) { d.dismiss(); yes() } else { d.setMessage(text()); ui.postDelayed(this, 1000) } } }, 1000)
+    }
+
     override fun onStop() {
+        PlaySession.ask = null
         watchNextNow()
         super.onStop()
         if (inPip && !isFinishing) { finishSession(); return }   // picture-in-picture window was dismissed
@@ -1758,6 +1770,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
 
     override fun onStart() {
         super.onStart()
+        PlaySession.ask = { title, about, yes -> ui.post { programmeStarts(title, about, yes) } }
         if (backgrounded) { backgrounded = false; engine?.setBackground(false) }
     }
 

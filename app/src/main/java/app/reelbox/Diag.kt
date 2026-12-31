@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.StatFs
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** A short log and device facts for "Copy diagnostics". Stream links lose their user name, password and server. */
 object Diag {
@@ -47,23 +46,20 @@ object Diag {
         }
     } catch (_: Exception) { "?" }
 
-    fun report(c: Context): String {
-        val o = JSONObject()
-        try {
-            val pi = c.packageManager.getPackageInfo(c.packageName, 0)
-            @Suppress("DEPRECATION")
-            o.put("app", "build ${if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()} (${pi.versionName})")
-        } catch (_: Exception) {}
-        o.put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
-        o.put("android", Build.VERSION.RELEASE)
-        o.put("sdk", Build.VERSION.SDK_INT)
-        o.put("network", network(c) + if (isMetered(c)) " (metered)" else "")
-        o.put("tv", c.isTvDevice())
-        try { o.put("freeMB", StatFs((c.getExternalFilesDir(null) ?: c.filesDir).path).availableBytes / 1_048_576) } catch (_: Exception) {}
-        try { o.put("notifications", NotificationManagerCompat.from(c).areNotificationsEnabled()) } catch (_: Exception) {}
-        try { o.put("memoryMB", (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).largeMemoryClass) } catch (_: Exception) {}
-        o.put("downloads", Downloads.count(c))
-        try { o.put("log", JSONArray(c.getSharedPreferences("diag", Context.MODE_PRIVATE).getString("log", "[]"))) } catch (_: Exception) {}
-        return o.toString()
+    /** readable text; [more]: what the app itself knows */
+    fun report(c: Context, more: List<String>): String {
+        val l = ArrayList<String>(); val at = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+        l += "StreamMe diagnostics · ${at.format(java.util.Date())} UTC"
+        l += "App: ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+        l += "Device: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+        val free = try { StatFs((c.getExternalFilesDir(null) ?: c.filesDir).path).availableBytes / 1_048_576 } catch (_: Exception) { -1L }
+        val memory = try { (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).largeMemoryClass } catch (_: Exception) { 0 }
+        val notes = try { NotificationManagerCompat.from(c).areNotificationsEnabled() } catch (_: Exception) { false }
+        l += "Network: ${network(c)}${if (isMetered(c)) " (metered)" else ""} · free space $free MB · memory $memory MB · notifications ${if (notes) "on" else "off"} · downloads ${Downloads.count(c)}"
+        l += more
+        val log = try { JSONArray(c.getSharedPreferences("diag", Context.MODE_PRIVATE).getString("log", "[]")) } catch (_: Exception) { JSONArray() }
+        l += ""; l += "Recent messages (${log.length()}):"
+        for (i in 0 until log.length()) log.optJSONArray(i)?.let { l += "${at.format(java.util.Date(it.optLong(0)))} ${it.optString(1)}" }
+        return scrub(l.joinToString("\n"))
     }
 }

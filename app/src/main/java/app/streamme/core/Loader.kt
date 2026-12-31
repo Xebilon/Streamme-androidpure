@@ -53,7 +53,7 @@ class Api(private val http: Http, val account: Account, private val backups: Lis
 /** What the loading screen shows. */
 class Step(val label: String, val state: State, val detail: String = "") { enum class State { WAITING, ACTIVE, DONE, FAILED } }
 
-class Loaded(val library: RawLibrary, val info: AccountInfo?)
+class Loaded(val library: RawLibrary, val info: AccountInfo?, /** the second provider, when it answered */ val second: AccountInfo? = null)
 
 class Loader(private val now: () -> Long, private val date: (Long) -> String, private val onSteps: (List<Step>) -> Unit = {}) {
     private val steps = LinkedHashMap<String, Step>()
@@ -95,17 +95,17 @@ class Loader(private val now: () -> Long, private val date: (Long) -> String, pr
         val series = async { items(api, SERIES, "get_series") { Xtream.series(it) } }
         val second = if (backup == null) null else async {
             try {
-                backup.account(now())
+                val who = backup.account(now())
                 val l = ArrayList<Channel>(); val f = ArrayList<Title>()
                 backup.get("action=get_live_streams") { r -> JsonReader(r).array { m -> Xtream.channel(m, 2)?.let(l::add) } }
                 backup.get("action=get_vod_streams") { r -> JsonReader(r).array { m -> Xtream.movie(m, 2)?.let(f::add) } }
-                step(SECOND, Step.State.DONE, "%,d".format(l.size + f.size)); l to f
+                step(SECOND, Step.State.DONE, "%,d".format(l.size + f.size)); Triple(l, f, who)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { step(SECOND, Step.State.FAILED, (e as? UserError)?.message ?: "unavailable"); null }
         }
         var raw = keep(before, live.await(), movies.await(), series.await(), mapOf(Kind.LIVE to cl.await(), Kind.MOVIE to cm.await(), Kind.SERIES to cs.await()))
-        second?.await()?.let { (l, f) -> raw = Backup.join(raw, l, f) }
+        val more = second?.await(); more?.let { (l, f) -> raw = Backup.join(raw, l, f) }
         if (raw.size == 0) throw UserError("Your account works, but the server returned no channels or titles.")
-        Loaded(raw, info)
+        Loaded(raw, info, more?.third)
     }
 
     private fun keep(before: RawLibrary?, live: List<Channel>?, movies: List<Title>?, series: List<Title>?, cats: Map<Kind, List<Category>>): RawLibrary {

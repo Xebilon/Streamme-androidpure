@@ -47,6 +47,7 @@ object Icons {
     val rec by svg("""<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/>""", false)
     val grid by svg("""<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>""", false)
     val cast by svg("""<path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 12a9 9 0 0 1 8 8M2 16a5 5 0 0 1 4 4M2 20h.01"/>""", false)
+    val pause by svg("""<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>""", true)
     val moon by svg("""<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.6 6.6 0 0 0 11 11z"/>""", false)
     val wifiOff by svg("""<path d="m2 2 20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.3-1.6M1.4 9a15 15 0 0 1 4.7-2.9M10.7 5.1A15 15 0 0 1 22.6 9M12 20h.01"/>""", false)
 

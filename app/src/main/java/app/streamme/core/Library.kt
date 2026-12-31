@@ -116,7 +116,7 @@ class Library private constructor(
         private fun String.removePrefixOrNull(p: String): String? = if (startsWith(p)) substring(p.length) else null
 
         /* ---------- films and series: the same title from several categories, languages or qualities ---------- */
-        private fun languageFits(v: Title, lang: String): Boolean = v.tidy.let { t ->
+        fun languageFits(v: Title, lang: String): Boolean = v.tidy.let { t ->
             when (lang) {
                 "sv-dub" -> t.dub == "SV"
                 "sv-sub" -> t.sub == "SV" || ("SE" in t.langs && t.dub != "SV")

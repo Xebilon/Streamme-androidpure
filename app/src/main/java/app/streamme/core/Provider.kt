@@ -47,6 +47,8 @@ class AccountInfo(
     val formats: List<String>,
     /** how far the provider's clock is from this device's: cheap TV boxes are often minutes or hours off */
     val clockSkew: Long,
+    /** the same server over a secure connection, when it offers one: "https://host:port" */
+    val secure: String = "",
 )
 
 /** Something went wrong, in words for the screen. */
@@ -59,7 +61,8 @@ object Xtream {
         val server = answer.asMap()["server_info"].asMap().long("timestamp_now")
         val skew = if (server > 1_000_000_000L) server * 1000 - now else 0
         return AccountInfo(ui.str("status"), ui.long("exp_date") * 1000, ui.int("max_connections"), ui.int("active_cons"),
-            ui["allowed_output_formats"].asList().map { it.toString() }, if (Math.abs(skew) > 90_000) skew else 0)
+            ui["allowed_output_formats"].asList().map { it.toString() }, if (Math.abs(skew) > 90_000) skew else 0,
+            answer.asMap()["server_info"].asMap().let { si -> val port = si.int("https_port"); val host = si.str("url"); if (port <= 0 || host.isEmpty() || '/' in host) "" else "https://$host" + if (port == 443) "" else ":$port" })
     }
 
     fun category(m: Map<*, *>): Category? = m.str("category_id").takeIf { it.isNotEmpty() }?.let { Category(it, m.str("category_name").ifEmpty { "Unnamed" }) }

@@ -43,7 +43,7 @@ fun palette(base: String, accent: String): Palette {
 
 /** The theme you chose: each profile keeps its own. */
 fun themeOf(app: AppModel): Pair<String, String> {
-    app.changes
+    app.changes; if (!app.has("themes")) return "dark" to "pink"
     val own = if (app.stage == Stage.READY) app.saved.ownValue("theme").asMap() else emptyMap<Any, Any>()
     val t = own.ifEmpty { app.store["theme"].asMap() }
     return t.str("base").ifEmpty { "dark" } to t.str("accent").ifEmpty { "pink" }

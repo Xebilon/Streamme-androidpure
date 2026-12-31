@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
     private var netJob: Job? = null
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { app.query = it }
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { app.heard(it) }
     }
     private val speech = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Search StreamMe")
     private fun listen() { try { voice.launch(speech) } catch (_: Exception) { Toast.makeText(this, "Voice search isn’t available on this device", Toast.LENGTH_SHORT).show() } }
@@ -70,23 +70,28 @@ class MainActivity : ComponentActivity() {
         setContent { StreamMe(app) }
         app.start()
         if (savedInstanceState == null) opened(intent)
-        try { Cast.init(this) } catch (e: Throwable) { Diag.log(this, "cast: ${e.message}") }
+        try { Cast.init(this); Cast.onState = { json -> runOnUiThread { app.castState(json) } }; app.canCast = Cast.available(this) } catch (e: Throwable) { Diag.log(this, "cast: ${e.message}") }
+        app.caster = { m -> Cast.start(this, m) }
+        app.tvLink.listen(true)
         watchNetwork()
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); opened(intent) }
+    override fun onStart() { super.onStart(); app.visible = true }
+    override fun onStop() { app.visible = false; app.learner.save(); super.onStop() }
+    override fun onUserInteraction() { super.onUserInteraction(); if (!app.dimmed) app.touched() }
     override fun onResume() { super.onResume(); app.resumed(); checkNetwork(600) }
 
     // the Search / microphone key on TV remotes, and channel numbers in Live TV
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST) && app.voice != null) { listen(); return true }
+        if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST) && app.voice != null) { app.listen { app.query = it }; return true }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 && app.tv && app.digit(event.keyCode - KeyEvent.KEYCODE_0)) return true
         return super.dispatchKeyEvent(event)
     }
 
     override fun onDestroy() {
         netCb?.let { try { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it) } catch (_: Exception) {} }
-        app.voice = null; app.askNotifications = null; app.shortcuts = null
+        app.voice = null; app.askNotifications = null; app.shortcuts = null; app.caster = null; Cast.onState = null; app.tvLink.listen(false)
         super.onDestroy()
     }
 

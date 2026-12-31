@@ -51,6 +51,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -102,6 +103,7 @@ fun Modifier.press(round: Dp = 10.dp, enabled: Boolean = true, grow: Boolean = f
             if (focused) { val o = 3.dp.toPx(); val r = round.toPx() + o; drawRoundRect(c, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(r, r), Stroke(2.5.dp.toPx())) }
         }
         .then(if (onFocus != null) Modifier.onFocusChanged { onFocus(it.isFocused) } else Modifier)
+        .then(if (onLong != null) Modifier.onKeyEvent { e -> if (e.key == Key.Menu) { if (e.type == KeyEventType.KeyUp) onLong(); true } else false } else Modifier)
         .clip(RoundedCornerShape(round))
         .combinedClickable(source, LocalIndication.current, enabled, role = Role.Button, onLongClick = onLong, onClick = onClick)
 }
@@ -200,8 +202,11 @@ fun Segments(options: List<Pair<String, String>>, current: String, label: String
  * A text box. On a TV it's a button that opens a box of its own: a box in the middle of a page would hold on to the
  * remote's arrows.
  */
+/** on a TV: the keyboard's Next was pressed, so the next box opens by itself when the remote gets there */
+private var goOn = false
+
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, label: String = "", password: Boolean = false, type: KeyboardType = KeyboardType.Text, action: ImeAction = ImeAction.Done, icon: ImageVector? = null, round: Dp = 9.dp, onDone: () -> Unit = {}) {
+fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, label: String = "", password: Boolean = false, type: KeyboardType = KeyboardType.Text, action: ImeAction = ImeAction.Done, icon: ImageVector? = null, round: Dp = 9.dp, onFocus: ((Boolean) -> Unit)? = null, /** shown under the box while typing on a TV; it gets a way to close that window */ below: @Composable (() -> Unit) -> Unit = {}, onDone: () -> Unit = {}) {
     val p = LocalPalette.current; var typing by remember { mutableStateOf(false) }; var seen by remember { mutableStateOf(false) }
     val keys = if (password) KeyboardType.Password else type
     Column(modifier) {
@@ -213,17 +218,19 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
             if (password && !LocalTv.current) IconBtn(if (seen) Icons.eyeOff else Icons.eye, if (seen) "Hide password" else "Show password", tint = p.muted) { seen = !seen }
         }
         if (LocalTv.current) {
-            Box(Modifier.press(round) { typing = true }.then(box), Alignment.CenterStart) { inside { if (value.isNotEmpty()) Label(if (password) "•".repeat(value.length.coerceAtMost(24)) else value, lines = 1) } }
-            if (typing) Typing(label.ifEmpty { hint }, value, password, keys, { typing = false }) { onChange(it); typing = false; onDone() }
-        } else BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(p.text, 15.sp), cursorBrush = SolidColor(p.accent),
+            val focus = LocalFocusManager.current; var next by remember { mutableStateOf(false) }
+            if (next) LaunchedEffect(Unit) { delay(150); next = false; goOn = true; if (!focus.moveFocus(FocusDirection.Down)) goOn = false; delay(300); goOn = false }
+            Box(Modifier.press(round, onFocus = { if (it && goOn) { goOn = false; typing = true } }) { typing = true }.then(box), Alignment.CenterStart) { inside { if (value.isNotEmpty()) Label(if (password) "•".repeat(value.length.coerceAtMost(24)) else value, lines = 1) } }
+            if (typing) Typing(label.ifEmpty { hint }, value, password, keys, { typing = false }, action == ImeAction.Next, { below { typing = false } }) { onChange(it); typing = false; if (action == ImeAction.Next) next = true; onDone() }
+        } else BasicTextField(value, onChange, Modifier.fillMaxWidth().onFocusChanged { onFocus?.invoke(it.isFocused) }, singleLine = true, textStyle = TextStyle(p.text, 15.sp), cursorBrush = SolidColor(p.accent),
             visualTransformation = if (password && !seen) PasswordVisualTransformation() else VisualTransformation.None, keyboardOptions = KeyboardOptions(keyboardType = keys, imeAction = action, autoCorrectEnabled = false),
-            keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }, onSearch = { onDone() }), decorationBox = { f -> Box(box, Alignment.CenterStart) { inside(f) } })
+            keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }, onSearch = { onDone() }, onSend = { onDone() }), decorationBox = { f -> Box(box, Alignment.CenterStart) { inside(f) } })
     }
 }
 
 /** Typing on a TV: one box, with the keyboard up. */
 @Composable
-fun Typing(title: String, start: String, password: Boolean = false, type: KeyboardType = KeyboardType.Text, onClose: () -> Unit, onDone: (String) -> Unit) = Popup(onClose, Alignment.TopCenter) {
+fun Typing(title: String, start: String, password: Boolean = false, type: KeyboardType = KeyboardType.Text, onClose: () -> Unit, next: Boolean = false, below: @Composable () -> Unit = {}, onDone: (String) -> Unit) = Popup(onClose, Alignment.TopCenter) {
     val p = LocalPalette.current; var v by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
     val f = remember { FocusRequester() }; val focus = LocalFocusManager.current
     LaunchedEffect(Unit) { delay(120); try { f.requestFocus() } catch (_: IllegalStateException) {} }
@@ -231,9 +238,10 @@ fun Typing(title: String, start: String, password: Boolean = false, type: Keyboa
     BasicTextField(v, { v = it }, Modifier.fillMaxWidth().padding(vertical = 14.dp).focusRequester(f).onPreviewKeyEvent { e ->
         if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) focus.moveFocus(FocusDirection.Down) else false
     }, singleLine = true, textStyle = TextStyle(p.text, 18.sp), cursorBrush = SolidColor(p.accent), visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Done, autoCorrectEnabled = false), keyboardActions = KeyboardActions { onDone(v.text) },
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (next) ImeAction.Next else ImeAction.Done, autoCorrectEnabled = false), keyboardActions = KeyboardActions { onDone(v.text) },
         decorationBox = { b -> Box(Modifier.fillMaxWidth().border(2.dp, p.accent, RoundedCornerShape(10.dp)).background(p.surface, RoundedCornerShape(10.dp)).padding(14.dp)) { b() } })
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Btn("OK", look = Look.PRIMARY) { onDone(v.text) }; Btn("Cancel", onClick = onClose) }
+    below()
 }
 
 /* ---------- windows on top ---------- */
@@ -241,7 +249,7 @@ fun Typing(title: String, start: String, password: Boolean = false, type: Keyboa
 @Composable
 fun Window(onClose: () -> Unit, content: @Composable () -> Unit) {
     val app = LocalApp.current; val phone = LocalPhone.current
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { AppTheme(app, phone) { StartArea(Unit, Modifier.fillMaxSize()) { content() } } }
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { AppTheme(app, phone) { StartArea(Unit, Modifier.fillMaxSize().onPreviewKeyEvent { app.touched() }) { content() } } }
 }
 
 @Composable

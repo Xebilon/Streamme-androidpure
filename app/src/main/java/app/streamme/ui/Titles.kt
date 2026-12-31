@@ -31,54 +31,34 @@ import app.streamme.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** The filters above films and series. They stay for as long as the app is open. */
-class Filters { var sort by mutableStateOf(Sort.NEWEST); var rating by mutableIntStateOf(0); var from by mutableIntStateOf(0); var fourK by mutableStateOf(false); var unseen by mutableStateOf(false); var genre by mutableStateOf("")
-    val on: Int get() = listOf(rating > 0, from > 0, fourK, unseen, genre.isNotEmpty()).count { it }
-    fun clear() { rating = 0; from = 0; fourK = false; unseen = false; genre = "" } }
-private val filters = mapOf(Kind.MOVIE to Filters(), Kind.SERIES to Filters())
-fun filtersOf(k: Kind) = filters.getValue(k)
-
 @Composable
 private fun grid(): GridCells = GridCells.Adaptive(if (LocalPhone.current) 104.dp else 138.dp)
 private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
 fun Browse(app: AppModel, kind: Kind, modifier: Modifier) {
-    val lib = app.library ?: return; val f = filtersOf(kind); val cat = app.category[kind.id] ?: AppModel.ALL; val state = rememberLazyGridState()
-    val list = remember(lib, app.mine, cat, f.sort, f.rating, f.from, f.fourK, f.unseen, f.genre) {
-        app.titles(kind, cat).filter { c -> (f.rating == 0 || c.rating >= f.rating) && (f.from == 0 || (c.year.toIntOrNull() ?: 0) in f.from..(if (f.from == 1900) 1979 else f.from + 9)) && (!f.fourK || c.versions.any { "4K" in it.tidy.quality }) &&
-            (!f.unseen || c.versions.none { app.mine.history[it.key]?.finished == true }) && (f.genre.isEmpty() || c.versions.any { f.genre in it.genre.split(", ") }) }.sortedFor(f.sort, lib.hasDates)
-    }
+    val lib = app.library ?: return; val catalog = app.catalog ?: return; val f = shownOf(kind); val filter = f.filter; val cat = app.category[kind.id] ?: AppModel.ALL; val state = rememberLazyGridState()
+    val learned = if (filter.needsDetails) app.learner.learned else 0
+    val list = remember(lib, app.mine, cat, f.sort, filter, learned) { app.titles(kind, cat).let { l -> if (filter.count == 0) l else l.filter { filter.fits(it, catalog, app::watched) } }.sortedFor(f.sort, lib.hasDates) }
+    // the films these filters are about are looked up first
+    if (filter.needsDetails && kind == Kind.MOVIE) LaunchedEffect(filter, cat, lib) { delay(500); app.learner.hurry(app.titles(kind, cat).filter { Filter(language = filter.language, fourK = filter.fourK, rating = filter.rating, service = filter.service, unseen = filter.unseen).fits(it, catalog, app::watched) }.sortedFor(f.sort, lib.hasDates)) }
     var was by rememberSaveable { mutableStateOf(cat) }; LaunchedEffect(cat, f.sort) { if (was != cat + f.sort) { if (was != cat) state.scrollToItem(0); was = cat + f.sort } }
     LazyVerticalGrid(grid(), modifier.fillMaxSize(), state, PaddingValues(start = if (LocalPhone.current) 14.dp else 28.dp, end = if (LocalPhone.current) 14.dp else 34.dp, top = 10.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         wide("head") { Column {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(if (cat == AppModel.ALL) (if (kind == Kind.MOVIE) "Movies" else "Series") else lib.categoryName(kind, cat).ifEmpty { "My List" }, Modifier.weight(1f, false), 25.sp, weight = FontWeight.Bold, lines = 1); Muted("%,d".format(list.size))
+                Label(if (cat == AppModel.ALL) (if (kind == Kind.MOVIE) "Movies" else "Series") else if (cat.startsWith(AppModel.GENRE)) cat.substring(AppModel.GENRE.length) else lib.categoryName(kind, cat).ifEmpty { "My List" }, Modifier.weight(1f, false), 25.sp, weight = FontWeight.Bold, lines = 1); Muted("%,d".format(list.size))
             }
             CategoryBar(app, kind.id, kind)
             Row(Modifier.focusGroup().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-                Btn(when (f.sort) { Sort.NEWEST -> "Newest first"; Sort.NAME -> "A to Z"; Sort.RATING -> "Best rated" } + if (f.on > 0) " · ${f.on} filter${if (f.on > 1) "s" else ""}" else "", icon = Icons.list, small = true) { app.open(Overlay.SortAndFilter(kind)) }
-                if (app.has("surprise") && list.isNotEmpty()) Btn("Surprise me", icon = Icons.spark, small = true) { app.open(Overlay.Details(list.random().key)) }
+                Btn(when (f.sort) { Sort.NEWEST -> "Newest first"; Sort.NAME -> "A to Z"; Sort.RATING -> "Best rated" } + if (filter.count > 0) " · ${filter.count} filter${if (filter.count > 1) "s" else ""}" else "", icon = Icons.list, small = true) { app.open(Overlay.SortAndFilter(kind)) }
+                if (app.has("surprise") && list.isNotEmpty()) Btn("Surprise me", icon = Icons.spark, small = true) { app.surprise(list) }
+                if (filter.count > 0) Btn("Clear filters", icon = Icons.x, small = true, look = Look.GHOST) { f.filter = Filter() }
             }
         } }
         items(list, { it.key }) { c -> Poster(c, if (c === list.firstOrNull()) Modifier.startHere() else Modifier) }
-        if (list.isEmpty()) wide("none") { NothingHere(if (f.on > 0) "Nothing matches these filters." else "Nothing here.", if (kind == Kind.MOVIE) Icons.film else Icons.series) }
+        if (list.isEmpty()) wide("none") { NothingHere(if (filter.count > 0) "Nothing matches these filters." else "Nothing here.", if (kind == Kind.MOVIE) Icons.film else Icons.series) }
     }
 }
-
-@Composable
-fun SortAndFilter(kind: Kind, close: () -> Unit) { val f = filtersOf(kind); val app = LocalApp.current
-    val genres = remember(app.library) { app.library?.titles(kind).orEmpty().flatMap { it.item.genre.split(", ") }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(18).map { it.key } }
-    Popup(close) {
-        Label("Sort and filter", size = 21.sp, weight = FontWeight.Bold)
-        Heading("Sort"); Segments(listOf("NEWEST" to "Newest first", "NAME" to "A to Z", "RATING" to "Best rated"), f.sort.name) { f.sort = Sort.valueOf(it) }
-        Heading("Rating"); Segments(listOf("0" to "Any", "6" to "6 and up", "7" to "7 and up", "8" to "8 and up"), "${f.rating}") { f.rating = it.toInt() }
-        Heading("Released"); Segments(listOf("0" to "Any year", "2020" to "2020s", "2010" to "2010s", "2000" to "2000s", "1990" to "90s", "1980" to "80s", "1900" to "Before 1980"), "${f.from}") { f.from = it.toInt() }
-        if (genres.isNotEmpty()) { Heading("Genre"); Segments(listOf("" to "Any") + genres.map { it to it }, f.genre) { f.genre = it } }
-        Spacer(Modifier.height(10.dp)); SwitchRow("Only in 4K", "", f.fourK) { f.fourK = it }
-        if (kind == Kind.MOVIE) { Spacer(Modifier.height(6.dp)); SwitchRow("Hide watched", "", f.unseen) { f.unseen = it } }
-        Buttons { Btn("Show", Modifier.startHere(), look = Look.PRIMARY, onClick = close); if (f.on > 0) Btn("Clear filters") { f.clear() } }
-    } }
 
 @Composable
 fun MyList(app: AppModel, modifier: Modifier) {
@@ -100,18 +80,27 @@ private fun LazyGridScope.channels(title: String, l: List<ChannelCard>, max: Int
 @Composable
 fun SearchPage(app: AppModel, modifier: Modifier) {
     val lib = app.library ?: return; var only by rememberSaveable { mutableStateOf("all") }
-    val r by produceState<Search.Results?>(null, app.query, lib) { delay(180); value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Search.run(lib, app.query) } }
+    val r by produceState<Search.Results?>(null, app.query, lib) { delay(180); value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Search.run(lib, app.query) { app.learner.book.of(it)?.names.orEmpty() } } }
+    LaunchedEffect(app.query) { delay(2000); app.remember(app.query) }
+    val onTv = programmesFor(app.query)
     val x = r; if (x == null) { Waiting(modifier); return }
     LazyVerticalGrid(grid(), modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = if (LocalPhone.current) 14.dp else 28.dp, end = if (LocalPhone.current) 14.dp else 34.dp, top = 10.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         wide("head") { Column { Label("Results for “${app.query}”", size = 23.sp, weight = FontWeight.Bold, lines = 2)
-            if (x.size > 0) Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) { for ((id, name, n) in listOf(Triple("all", "All", x.size), Triple("movie", "Movies", x.movies.size), Triple("series", "Series", x.series.size), Triple("live", "Channels", x.channels.size))) if (id == "all" || n > 0) Choice("$name  %,d".format(n), only == id) { only = id } }
+            if (x.size > 0) Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) { for ((id, name, n) in listOf(Triple("all", "All", x.size), Triple("movie", "Movies", x.movies.size), Triple("series", "Series", x.series.size), Triple("live", "Channels", x.channels.size), Triple("tv", "On TV", onTv?.size ?: 0))) if (id == "all" || n > 0) Choice("$name  %,d".format(n), only == id) { only = id } }
+            if (app.has("ask") && app.query.trim().contains(' ')) Btn("Ask StreamMe instead", Modifier.padding(vertical = 4.dp), Icons.spark, small = true, look = Look.GHOST) { app.open(Overlay.Ask) }
             if (x.closeSpellings) Muted("No exact matches, so these are close spellings.") } }
         if (only == "all" || only == "movie") section("Movies", x.movies, 120); if (only == "all" || only == "series") section("Series", x.series, 120); if (only == "all" || only == "live") channels("Live channels", x.channels)
-        if (x.size == 0) wide("none") { NothingHere("No matches for “${app.query}”. Try fewer words or a different spelling.", Icons.search) }
+        if (!onTv.isNullOrEmpty() && (only == "all" || only == "tv")) {
+            wide("tv") { Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Label("On TV", size = 18.sp, weight = FontWeight.Bold); Muted("%,d".format(onTv.size)); Spacer(Modifier.weight(1f)); Btn("Search the whole guide", small = true, look = Look.GHOST) { app.open(Overlay.GuideSearch(app.query)) } } }
+            items(onTv.take(if (only == "tv") 60 else 12), { "p" + it.channel.key + it.programme.start }, { GridItemSpan(maxLineSpan) }) { ProgrammeRow(it) }
+        }
+        if (x.size == 0 && onTv != null && onTv.isEmpty()) wide("none") { NothingHere("No matches for “${app.query}”. Try fewer words or a different spelling.", Icons.search) }
     }
 }
 
 /* ---------- a film or series ---------- */
+private class Near(val series: List<TitleCard>, val name: String, val people: List<Pair<String, List<TitleCard>>>, val alike: List<TitleCard>)
+
 @Composable
 fun Details(key: String, close: () -> Unit) = Window(close) {
     val app = LocalApp.current; val lib = app.library ?: return@Window; val card = lib.title(key) ?: return@Window; val p = LocalPalette.current; val phone = LocalPhone.current; val movie = card.item.kind == Kind.MOVIE; val state = rememberLazyListState()
@@ -122,8 +111,11 @@ fun Details(key: String, close: () -> Unit) = Window(close) {
     val last = remember(app.mine, sh) { sh?.let { s -> app.mine.history.values.firstOrNull { h -> h.kind == "ep" && h.seriesId == card.item.id && s.all.any { it.id == h.id } } } }
     val next = remember(last, sh) { sh?.let { s -> val i = s.all.indexOfFirst { it.id == last?.id }; if (last == null || i < 0) s.all.firstOrNull() else if (last.resume > 0 || !last.finished) s.all[i] else s.all.getOrNull(i + 1) ?: s.all[i] } }
     var season by remember { mutableStateOf<Int?>(null) }; val shownSeason = season ?: next?.season
-    val alike = remember(key, lib) { if (!app.has("moreLike")) emptyList() else { val g = card.pick { it.genre }.split(", ").filter { it.isNotEmpty() }.toSet(); val w = Text.words(card.name).filter { it.length > 3 }.toSet()
-        lib.titles(card.item.kind).asSequence().filter { it !== card }.map { c -> c to (if (w.isNotEmpty() && Text.words(c.name).take(w.size).toSet() == w) 6 else 0) + (if (g.isEmpty()) 0 else c.item.genre.split(", ").count { it in g } * 2) + (if (c.item.cat == card.item.cat) 1 else 0) + (if (c.rating >= 7) 1 else 0) }.filter { it.second > 1 }.sortedByDescending { it.second }.take(18).map { it.first }.toList() } }
+    // the rest of a film series, more with the same people, and titles like this one
+    val near by produceState<Near?>(null, key, app.catalog, more) { val cat = app.catalog; value = if (cat == null || !app.has("moreLike")) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        Near(cat.collection(card), cat.collectionName(card), cat.moreWith(card, card.pick { it.director }.ifEmpty { more?.director.orEmpty() }, card.pick { it.cast }.ifEmpty { more?.cast.orEmpty() }), cat.alike(card)) }
+        // a few of its neighbours' genres are learned too, for next time
+        if (movie && more != null) app.learner.wanted(lib.titlesIn(Kind.MOVIE, card.item.cat).take(30)) }
     Box(Modifier.fillMaxSize().background(p.bg)) {
         LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(bottom = 50.dp)) {
             item("hero") { Box(Modifier.fillMaxWidth().heightIn(min = if (phone) 380.dp else 350.dp)) {
@@ -133,7 +125,8 @@ fun Details(key: String, close: () -> Unit) = Window(close) {
                 Row(Modifier.align(Alignment.BottomStart).statusBarsPadding().padding(start = side, end = side, top = 60.dp), Arrangement.spacedBy(20.dp), Alignment.Bottom) {
                     Box(Modifier.width(if (phone) 104.dp else 140.dp).aspectRatio(2 / 3f).clip(RoundedCornerShape(10.dp))) { Blank(card.name, Modifier.fillMaxSize()); Picture(card.pick { it.logo }, 342, Modifier.fillMaxSize()) }
                     Column(Modifier.weight(1f).padding(bottom = 4.dp)) { Tag(if (movie) "Movie" else "Series"); Label(card.name, size = if (phone) 25.sp else 34.sp, weight = FontWeight.ExtraBold, lines = 3, height = if (phone) 30.sp else 39.sp)
-                        Facts(card.year.ifEmpty { more?.year.orEmpty() }, if (movie) more?.length.orEmpty() else sh?.seasons?.size?.let { "$it season${if (it == 1) "" else "s"}" }.orEmpty(), card.pick { it.genre }.ifEmpty { more?.genre.orEmpty() }, rating = if (card.rating > 0) card.rating else more?.rating ?: 0.0) }
+                        Facts(card.year.ifEmpty { more?.year.orEmpty() }, if (movie) more?.length.orEmpty() else sh?.seasons?.size?.let { "$it season${if (it == 1) "" else "s"}" }.orEmpty(), card.pick { it.genre }.ifEmpty { more?.genre.orEmpty() }, rating = if (card.rating > 0) card.rating else more?.rating ?: 0.0)
+                        val tags = more?.tags.orEmpty(); if (tags.isNotEmpty()) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(6.dp)) { for (t in tags) Chip(t) } }
                 }
             } }
             item("acts") { Buttons(Modifier.padding(horizontal = side)) {
@@ -145,7 +138,9 @@ fun Details(key: String, close: () -> Unit) = Window(close) {
                 else if (show == null) Btn("Loading…", enabled = false) {}
                 Btn("My List", icon = if (app.inList(card)) Icons.check else Icons.plus) { app.toggleList(card.versions.map { it.key }) }
                 if (card.versions.size > 1 && movie) Btn("${card.versions.size} versions", icon = Icons.list) { app.open(Overlay.Versions(key)) }
-                if (movie && app.has("downloads")) DownloadBtn(app, card.item.key) { val v = card.item; app.download(v.key, card.name, lib.categoryName(Kind.MOVIE, v.cat), Xtream.movieLinks(v, app.api.current)[0], v.logo, mapOf("key" to v.key, "k" to "movie", "id" to v.id, "name" to card.name, "logo" to v.logo, "ext" to v.ext)) }
+                if (movie && app.has("downloads")) DownloadBtn(app, card.item.key) { val v = card.item; app.download(v.key, card.name, lib.categoryName(Kind.MOVIE, v.cat), Xtream.movieLinks(v, app.accountFor(v.id))[0], v.logo, mapOf("key" to v.key, "k" to "movie", "id" to v.id, "name" to card.name, "logo" to v.logo, "ext" to v.ext)) }
+                if (movie && app.has("cast")) Btn("Cast", icon = Icons.cast) { app.cast(card, card.versions.firstOrNull { app.mine.history[it.key] != null } ?: card.item) }
+                if (app.has("surprise")) Btn("Another one", icon = Icons.spark, look = Look.GHOST) { close(); app.surprise(lib.titles(card.item.kind)) }
                 IconBtn(Icons.gear, "More choices", back = p.surface2, size = 44.dp) { app.open(Overlay.TitleMenu(key)) }
             } }
             item("text") { Column(Modifier.padding(horizontal = side, vertical = 14.dp).widthIn(max = 860.dp), Arrangement.spacedBy(8.dp)) {
@@ -163,7 +158,12 @@ fun Details(key: String, close: () -> Unit) = Window(close) {
                     items(sh.seasons[shownSeason].orEmpty(), { "e" + it.id }) { e -> EpisodeRow(app, card, sh, e, Modifier.padding(horizontal = side - 8.dp)) }
                 }
             }
-            if (alike.isNotEmpty()) row("More like this", Icons.spark) { items(alike, { it.key }) { Poster(it, Modifier.width(if (LocalPhone.current) 118.dp else 138.dp)) } }
+            val n = near
+            if (n != null) {
+                if (n.series.isNotEmpty()) row("${n.name} collection", Icons.film) { items(n.series, { it.key }) { Column { Poster(it, Modifier.width(if (LocalPhone.current) 118.dp else 138.dp)); if (it === card) Label("You’re here", Modifier.padding(start = 2.dp), 12.sp, LocalPalette.current.accent, FontWeight.SemiBold) } } }
+                for ((who, l) in n.people) row("More with $who", Icons.eye, key = "p:$who") { items(l, { it.key }) { Poster(it, Modifier.width(if (LocalPhone.current) 118.dp else 138.dp)) } }
+                if (n.alike.isNotEmpty()) row("More like this", Icons.spark) { items(n.alike, { it.key }) { Poster(it, Modifier.width(if (LocalPhone.current) 118.dp else 138.dp)) } }
+            }
         }
         IconBtn(Icons.x, "Close", Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(12.dp), Color.White, Color.Black.copy(alpha = .55f), onClick = close)
     }
@@ -206,6 +206,8 @@ fun TitleMenu(key: String, close: () -> Unit) { val app = LocalApp.current; val 
         MenuRow(if (app.inList(c)) "Remove from My List" else "Add to My List", if (app.inList(c)) Icons.check else Icons.plus) { app.toggleList(c.versions.map { it.key }); close() }
         if (movie) MenuRow(if (seen) "Mark as not watched" else "Mark as watched", Icons.eye) { app.setWatched(c, !seen); close() }
         if (started) MenuRow("Remove from Continue watching", Icons.clock) { app.setWatched(c, false); close() }
-        if (c.versions.size > 1) MenuRow("Not the same title: show them apart", Icons.link) { app.saved.splitOff(c); app.rebuildSoon(); close() }
+        if (c.versions.size > 1) MenuRow(if (movie) "Not the same movie? Show them apart" else "Not the same series? Show them apart", Icons.link) { app.saved.splitOff(c); app.rebuildSoon(); close() }
+        MenuRow(if (movie) "Same movie as…" else "Same series as…", Icons.link) { close(); app.open(Overlay.SameAs(key)) }
+        if (movie) app.tvLink.target?.let { tv -> MenuRow("Play on ${tv.name}", Icons.tv) { close(); val v = c.versions.firstOrNull { (app.mine.history[it.key]?.resume ?: 0.0) > 0 } ?: c.item; app.tvLink.send(v.key, c.name, app.mine.history[v.key]?.resume ?: 0.0) } }
         MenuRow("Hide this title", Icons.eyeOff) { app.hide(c); close(); app.overlays.removeAll { it is Overlay.Details && it.key == key } }
     } }

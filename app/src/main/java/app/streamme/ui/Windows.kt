@@ -3,9 +3,11 @@ package app.streamme.ui
 import app.reelbox.Recorder
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -44,20 +46,23 @@ fun AccountMenu(close: () -> Unit) = Popup(close, Alignment.TopEnd) {
     if (app.has("record")) MenuRow("Recordings", Icons.rec) { close(); app.open(Overlay.Recordings) }
     if (!app.fromFile) MenuRow("Refresh the library", Icons.refresh, if (app.updating) "Updating…" else "") { app.refresh(false); close() }
     if (app.saved.hasPin && !app.profile.kids) MenuRow(if (app.unlocked) "Hide locked categories" else "Show locked categories", Icons.lock) { close(); if (app.unlocked) app.unlock(false) else app.open(Overlay.AskPin("Type your PIN") { app.unlock(true) }) }
-    MenuRow("Settings", Icons.gear) { app.behindPin { close(); app.open(Overlay.Settings) } }
+    MenuRow("Settings", Icons.gear) { app.behindPin { close(); app.open(Overlay.Settings()) } }
     MenuRow("Sign out", Icons.logout) { app.behindPin { close(); app.signOut() } }
 }
 
 /* ---------- categories ---------- */
 @Composable
 fun CategoryPicker(page: String, kind: Kind, close: () -> Unit) = Window(close) {
-    val app = LocalApp.current; val p = LocalPalette.current; val lib = app.library ?: return@Window; var q by remember { mutableStateOf("") }; var edit by remember { mutableStateOf(false) }; val now = app.category[page] ?: AppModel.ALL
+    val app = LocalApp.current; val p = LocalPalette.current; val lib = app.library ?: return@Window; var q by remember { mutableStateOf("") }; var edit by remember { mutableStateOf(false) }; val now = app.category[page] ?: AppModel.ALL; var group by remember { mutableStateOf("") }
     val pinned = app.marked("pinned", kind); val hidden = app.marked("hidden", kind); val locked = app.marked("locked", kind); val pin = app.saved.hasPin
     val terms = Text.words(q); val all = if (edit) lib.raw.categories[kind].orEmpty() else lib.categories[kind].orEmpty()
-    val list = remember(all, q, pinned, edit) { all.filter { c -> terms.isEmpty() || Text.norm(c.name).let { n -> terms.all { it in n } } }.let { if (edit) it else it.sortedBy { c -> if (c.id in pinned) 0 else 1 } } }
+    val list = remember(all, q, pinned, edit, group) { all.filter { c -> (group.isEmpty() || Countries.fromName(c.name) == group) && (terms.isEmpty() || Text.norm(c.name).let { n -> terms.all { it in n } }) }.let { if (edit) it else it.sortedBy { c -> if (c.id in pinned) 0 else 1 } } }
     Column(Modifier.fillMaxSize().background(p.bg).safeDrawingPadding().imePadding().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Label("Categories", Modifier.weight(1f), 23.sp, weight = FontWeight.Bold); Btn(if (edit) "Done" else "Edit", small = true, look = if (edit) Look.PRIMARY else Look.NORMAL) { if (edit) edit = false else app.behindPin { edit = true } }; IconBtn(Icons.x, "Close", onClick = close) }
         Field(q, { q = it }, "Find a category", icon = Icons.search)
+        // long lists are grouped by the country or language in front of the names
+        val groups = remember(all) { if (all.size < 25) emptyList() else all.groupingBy { Countries.fromName(it.name).orEmpty() }.eachCount().filter { it.key.isNotEmpty() && it.value > 1 }.entries.sortedByDescending { it.value }.map { it.key } }
+        if (groups.size > 1) Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Choice("All", group.isEmpty()) { group = "" }; for (g in groups) Choice(Countries.label(g), group == g) { group = if (group == g) "" else g } }
         if (edit) Muted("Pin puts a category first. Hide takes it away everywhere. Lock hides it behind your PIN.", Modifier.padding(top = 8.dp), 13.sp)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (q.isEmpty() && !edit) item { MenuRow(if (kind == Kind.LIVE) "All channels" else "All", Icons.list, on = now == AppModel.ALL, modifier = Modifier.startHere()) { app.choose(page, kind, AppModel.ALL); close() } }
@@ -126,8 +131,8 @@ fun EditProfile(id: String?, close: () -> Unit) = Popup(close) { val app = Local
     Row(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(12.dp)) { FACES.forEachIndexed { i, c -> Box(Modifier.press(19.dp) { color = i }.background(c, CircleShape).size(38.dp), Alignment.Center) { if (i == color) Icon(Icons.check, tint = Color.White, size = 17.dp) } } }
     if (id != "main") SwitchRow("Kids profile", "Shows only children’s categories, or the ones you pick.", kids) { kids = it }
     if (kids) { val lib = app.library; Heading("Categories they see")
-        Segments(listOf("auto" to "Children’s categories", "pick" to "I pick them"), if (allow == null) "auto" else "pick") { v -> allow = if (v == "auto") null else Kind.entries.associateWith { k -> lib?.raw?.categories?.get(k).orEmpty().filter { Names.isKidsCategory(it.name) }.map { it.id }.toSet() } }
-        allow?.let { a -> for (k in Kind.entries) { val cs = lib?.raw?.categories?.get(k).orEmpty().filter { !Names.isAdultCategory(it.name) }; if (cs.isNotEmpty()) { Heading(when (k) { Kind.LIVE -> "Channels"; Kind.MOVIE -> "Movies"; Kind.SERIES -> "Series" })
+        if (app.has("kids")) Segments(listOf("auto" to "Children’s categories", "pick" to "I pick them"), if (allow == null) "auto" else "pick") { v -> allow = if (v == "auto") null else Kind.entries.associateWith { k -> lib?.raw?.categories?.get(k).orEmpty().filter { Names.isKidsCategory(it.name) }.map { it.id }.toSet() } }
+        if (app.has("kids")) allow?.let { a -> for (k in Kind.entries) { val cs = lib?.raw?.categories?.get(k).orEmpty().filter { !Names.isAdultCategory(it.name) }; if (cs.isNotEmpty()) { Heading(when (k) { Kind.LIVE -> "Channels"; Kind.MOVIE -> "Movies"; Kind.SERIES -> "Series" })
             for (c in cs) { val on = c.id in a[k].orEmpty(); Row(Modifier.fillMaxWidth().press(8.dp) { allow = a + (k to if (on) a[k].orEmpty() - c.id else a[k].orEmpty() + c.id) }.padding(horizontal = 8.dp, vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Tick(on); Label(c.name, size = 14.sp, lines = 1) } } } } }
         if (!app.saved.hasPin) Muted("Tip: set a PIN in Settings, so a child can’t switch to another profile.", Modifier.padding(top = 8.dp), 13.sp) }
     else { Heading("Preferred version of films"); Segments(listOf("app" to "Same as the app", "sv-dub" to "Swedish speech", "sv-sub" to "Swedish subtitles", "en" to "English"), lang) { lang = it } }

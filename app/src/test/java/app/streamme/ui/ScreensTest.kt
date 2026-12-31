@@ -9,12 +9,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import app.reelbox.PlaySession
 import app.streamme.AppModel
+import app.streamme.ChannelList
 import app.streamme.Stage
 import app.streamme.core.*
 import java.io.File
 import java.io.Reader
 import java.io.StringReader
 import java.time.Duration
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +45,7 @@ abstract class Screens {
         override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T {
             val now = System.currentTimeMillis() / 1000; val g = listOf("Drama", "Comedy", "Thriller", "Crime")
             val a = url.substringAfter("action=", "").substringBefore('&')
+            if (url.endsWith("guide.xml")) return read(StringReader("<tv><channel id=\"x.wild\"><display-name>Wildlife 2</display-name></channel><programme channel=\"x.wild\" start=\"${stamp(now - 600)}\" stop=\"${stamp(now + 3000)}\"><title>From your own guide</title></programme></tv>"))
             val epg = { n: Int, back: Int -> val id = url.substringAfter("stream_id=").takeWhile { it.isDigit() }.toIntOrNull() ?: 0; val t = listOf("Evening News", "Quiz Night", "Nature Hour", "Late Talk", "Cooking Show", "Football: Live", "Weather", "Documentary: Oceans"); val base = now / 1800 * 1800 - 1800L * (id % 2) - back * 3600L
                 if (id % 7 == 6) "[]" else list(n) { """{"title":"${java.util.Base64.getEncoder().encodeToString(t[((base / 3600 + it + id) % 8).toInt()].toByteArray())}","description":"","start_timestamp":${base + it * 3600},"stop_timestamp":${base + (it + 1) * 3600}}""" } }
             val s = when (a) {
@@ -54,7 +57,7 @@ abstract class Screens {
                 "get_vod_streams" -> list(180) { """{"stream_id":${it + 1},"name":"EN - ${name(it)} (${1985 + it % 40})","category_id":${it % 3 + 1},"container_extension":"mkv","rating":${5 + it % 45 / 10.0},"added":${now - it * 5000},"stream_icon":"http://p/$it.jpg"},{"stream_id":${it + 1001},"name":"SE-4K - ${name(it)} (${1985 + it % 40}) (Svensk Text)","category_id":${it % 3 + 1},"container_extension":"mp4","added":${now - it * 5000}}""" }
                 "get_series" -> list(60) { """{"series_id":${it + 1},"name":"${name(it + 20)}","category_id":${it % 2 + 1},"rating":${6 + it % 30 / 10.0},"last_modified":${now - it * 9000},"cover":"http://s/$it.jpg","genre":"${g[it % 4]}, ${g[(it + 1) % 4]}","plot":"A gripping story about people, places and the secrets between them.","cast":"Ana Ek, Tom Vik","releaseDate":"${2005 + it % 20}-01-01"}""" }
                 "get_series_info" -> """{"info":{"plot":"A gripping story about people, places and the secrets between them."},"episodes":{"1":${list(8) { """{"id":"${9000 + it}","episode_num":${it + 1},"title":"Chapter ${it + 1}","container_extension":"mkv","info":{"duration_secs":2700,"plot":"Things get complicated."}}""" }},"2":${list(6) { """{"id":"${9100 + it}","episode_num":${it + 1},"title":"Chapter ${it + 9}","container_extension":"mkv","info":{}}""" }}}}"""
-                "get_vod_info" -> """{"info":{"plot":"When a signal from the edge of the map goes silent, an unlikely crew sets out to find what is left.","duration_secs":6720,"genre":"Drama, Thriller","cast":"Ana Ek, Tom Vik","director":"Mia Holm"}}"""
+                "get_vod_info" -> """{"info":{"plot":"When a signal from the edge of the map goes silent, an unlikely crew sets out to find what is left.","duration_secs":6720,"genre":"Drama, Thriller","cast":"Ana Ek, Tom Vik","director":"Mia Holm","video":{"codec_name":"hevc","height":2160,"color_transfer":"smpte2084"},"audio":{"codec_name":"eac3","channels":6}}}"""
                 "get_short_epg" -> """{"epg_listings":${epg(4, 0)}}"""
                 "get_simple_data_table" -> """{"epg_listings":${epg(40, 12)}}"""
                 else -> "[]"
@@ -62,6 +65,8 @@ abstract class Screens {
             return read(StringReader(s))
         }
     }
+
+    private fun stamp(s: Long) = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.ROOT).format(java.util.Date(s * 1000))
 
     /** the test environment never draws by itself, and lists are only built when they're drawn */
     private var window: View? = null
@@ -87,9 +92,20 @@ abstract class Screens {
         key(ok); settle(1200, 15); shot("24a-remote-details"); assertEquals("OK opens the title", 1, app.overlays.size); app.overlays.clear(); settle(600, 10); shot("24-remote-back-from-details")
         key(left); shot("25-remote-menu"); key(down, ok); settle(1500, 25); assertEquals("the side menu", Page.LIVE, app.page); shot("26-remote-live")
         key(down, down); shot("27-remote-channel"); key(right); shot("28-remote-side"); key(left)
-        key(KeyEvent.KEYCODE_BACK); settle(1200, 10); assertEquals("Back goes Home", Page.HOME, app.page); shot("29-remote-back-home")
+        key(KeyEvent.KEYCODE_BACK); settle(800, 10); assertEquals("Back goes to the menu first", Page.LIVE, app.page); shot("29a-remote-back-menu"); key(KeyEvent.KEYCODE_BACK); settle(1200, 10); assertEquals("then Home", Page.HOME, app.page); shot("29-remote-back-home")
         app.go(Page.GUIDE); settle(2500, 40); key(right, down, right); shot("30-remote-guide"); key(right, right, right, right, right); shot("31-remote-guide-later")
-        app.go(Page.MOVIES); settle(1500, 10); key(right, right, down); shot("32-remote-grid"); app.go(Page.HOME); settle(500)
+        app.go(Page.MOVIES); settle(1500, 10); key(right, right, down); shot("32-remote-grid"); key(KeyEvent.KEYCODE_MENU); settle(600); assertTrue("the Menu key opens a poster's menu", app.overlays.singleOrNull() is Overlay.TitleMenu); app.overlays.clear(); settle(300); app.go(Page.HOME); settle(500)
+    }
+
+    /** your own guide, a second provider, your own lists, searches and reports */
+    private fun more(app: AppModel) {
+        app.turn("xmltv", true); app.overlays.clear(); var done = false; app.scope.launch { app.ownGuides.update(listOf("http://guide.example/guide.xml")); done = true }; until("your own guide") { done }
+        assertEquals("x.wild", app.ownGuides.data!!.map["12"]); app.ownGuides.pick("1", "x.wild"); assertEquals("From your own guide", app.guide.known("1").single().title); app.ownGuides.pick("1", null)
+        var wrong: String? = "?"; app.turn("prov2", true); app.overlays.clear(); app.scope.launch { wrong = app.setSecond("http://second.example", "a", "b", "Spare") }; until("the second provider") { wrong == null && !app.updating && app.library!!.raw.channels.any { it.source == 2 } }
+        assertEquals(180, app.library!!.movies.size); assertEquals(2, app.library!!.channel("live:1")!!.versions.size); assertEquals(4, app.streams)
+        PlaySession.payload = null; app.play(app.library!!.channel("live:1")!!); assertTrue("the spare version goes to the player", PlaySession.payload.orEmpty().contains("second.example") && PlaySession.payload.orEmpty().contains("· Spare")); app.removeSecond(); until("it's gone again") { !app.updating && app.library!!.channel("live:1")!!.versions.size == 1 }
+        app.saveLists(listOf(ChannelList("l1", "Sport", listOf("live:3", "live:6")))); app.choose("live", Kind.LIVE, AppModel.LIST + "l1"); assertEquals(2, app.channels(AppModel.LIST + "l1").size); app.open(Overlay.EditList("l1")); settle(500); app.overlays.clear(); app.choose("live", Kind.LIVE, AppModel.ALL)
+        app.remember("shadow"); app.remember("Shadow"); assertEquals(listOf("Shadow"), app.searches()); app.report().let { r -> assertTrue("a report", r.contains("Library:") && !r.contains("tv.example") && !r.contains("demo")) }; assertTrue(app.betaOff() > 5); app.resetFeatures(); settle(500)
     }
 
     protected fun tour(device: String, tv: Boolean) {
@@ -103,22 +119,27 @@ abstract class Screens {
         fun shot(name: String) { settle(); draw("$device-$name", page) }
         fun over(name: String, o: Overlay) { app.open(o); settle(2000, 15); val d = ShadowDialog.getLatestDialog(); draw("$device-$name", d.window!!.decorView, page); app.close(o); settle(400) }
 
-        assertEquals(Stage.SIGN_IN, app.stage); shot("01-signin")
+        assertEquals(Stage.SIGN_IN, app.stage); shot("00-first"); app.store["terms"] = 2L; app.signIn("", "", "", true); settle(300); activity.setContent { StreamMe(app) }; shot("01-signin")
         app.signIn("http://tv.example:8080", "demo", "demo", true); until("the library") { app.stage == Stage.READY }
         assertEquals(180, app.library!!.movies.size)
+        settle(800, 10); assertTrue("the tour opens for someone new", app.overlays.singleOrNull() is Overlay.Tour); draw("$device-18-tour", ShadowDialog.getLatestDialog().window!!.decorView, page); app.overlays.clear(); settle(400)
         app.saved.toggle("live:2"); app.saved.toggle("movie:5"); app.saved.toggle("series:3")
         app.saved.started(mapOf("key" to "movie:7", "k" to "movie", "id" to "7", "name" to "x"), 2400.0, 6700.0)
         app.saved.started(mapOf("key" to "ep:9001", "k" to "ep", "id" to "9001", "name" to "x", "seriesId" to "4", "label" to "S1:E2"), 900.0, 2700.0); app.touch()
         assertEquals(2, app.mine.goOn.size)
         shot("02-home")
+        val c = app.catalog!!; assertEquals(3, c.collection(app.library!!.title("movie:7")!!).size); assertTrue(c.genreRows(Kind.SERIES).isEmpty()); assertTrue(app.surprise(app.library!!.movies) == Unit); settle(600, 10); assertTrue(app.overlays.singleOrNull() is Overlay.Details); app.overlays.clear(); settle(300)
         app.go(Page.LIVE); settle(3000, 40); shot("03-live"); app.go(Page.GUIDE); settle(3000, 40); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")
         app.query = "shadow"; until("search") { true }; shot("07-search"); app.query = ""; app.go(Page.HOME); settle(300)
         if (tv) { remote(app, activity, ::shot) }
         over("08-movie", Overlay.Details(app.library!!.movies[3].key)); over("09-series", Overlay.Details("series:4")); over("10-versions", Overlay.Versions(app.library!!.movies[3].key))
-        over("11-settings", Overlay.Settings); over("12-menu", Overlay.Menu); over("13-categories", Overlay.Categories("movie", Kind.MOVIE)); over("14-pin", Overlay.NewPin()); over("15-channel", Overlay.ChannelMenu("live:1")); over("16-homerows", Overlay.HomeRows)
+        over("11-settings", Overlay.Settings()); over("12-menu", Overlay.Menu); over("13-categories", Overlay.Categories("movie", Kind.MOVIE)); over("14-pin", Overlay.NewPin()); over("15-channel", Overlay.ChannelMenu("live:1")); over("16-homerows", Overlay.HomeRows)
+        over("19-filters", Overlay.SortAndFilter(Kind.MOVIE)); over("42-ask", Overlay.Ask); over("43-features", Overlay.Settings("features")); over("44-guidesearch", Overlay.GuideSearch("night")); over("45-ownguide", Overlay.OwnGuideSetup); over("46-player", Overlay.Settings("player")); over("47-live", Overlay.Settings("live")); over("48-app", Overlay.Settings("app")); over("49-report", Overlay.Report)
+        shownOf(Kind.SERIES).filter = Filter(genres = setOf("Drama"), notGenres = setOf("Crime")); app.go(Page.SERIES); shot("33-filtered"); shownOf(Kind.SERIES).filter = Filter(); app.go(Page.HOME)
+        if (!tv) more(app)
         // starting again opens the saved library straight away
         val again = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv); settle(300); again.start(); until("the saved library") { again.stage == Stage.READY }; assertTrue(again.mine.keys.contains("movie:5"))
-        for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
+        for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"), Overlay.SameAs("movie:5"), Overlay.SecondProvider, Overlay.SubtitleSites, Overlay.PairCode, Overlay.Reminder(mapOf("sid" to "1", "ch" to "x", "title" to "y", "start" to System.currentTimeMillis()), false), Overlay.BigFilm("movie:5", "movie:1005", null), Overlay.OwnGuidePicker("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
         if (tv) { app.go(Page.MOVIES); settle(1500, 10); shot("40-after-movies"); app.go(Page.HOME); settle(1500, 10); shot("41-after-home") }
         app.saveTheme("light", "blue"); shot("17-light")
     }

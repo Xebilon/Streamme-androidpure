@@ -5,6 +5,8 @@ class PlayRequest(
     private val library: Library, private val saved: Saved, private val account: Account, private val info: AccountInfo?,
     private val backup: Account? = null, private val backupName: String = "Backup provider",
     private val accent: Map<String, Any?>? = null, private val localFile: (String) -> String? = { null },
+    /** your own guide (XMLTV): its programmes for a channel, and the channels you chose it for */
+    private val ownGuide: ((String) -> List<Programme>)? = null, private val ownPicks: Set<String> = emptySet(), private val now: Long = 0,
     private val extra: Map<String, Any?> = emptyMap(),
 ) {
     private val prefs get() = saved.store["prefs"].asMap()
@@ -41,8 +43,21 @@ class PlayRequest(
         val all = list.filter { !it.item.isHeading }.let { l -> if (l.any { it === card }) l else listOf(card) }
         val at = all.indexOfFirst { it === card }; val lo = maxOf(0, at - 1500); val part = all.subList(lo, minOf(all.size, at + 1500))
         saved.started(mapOf("key" to version.key, "k" to "live", "id" to version.id, "name" to version.name, "logo" to version.logo))
-        return message("live", at - lo, part.map { if (it === card) channel(it, version) else channel(it) }, mapOf(
+        // the numbers are the ones you see in the list, so typing one works the same in the player
+        fun number(i: Int, c: Channel) = if (all.size > 1) lo + i + 1 else c.number
+        return message("live", at - lo, part.mapIndexed { i, c -> if (c === card) channel(c, version, number(i, version)) else channel(c, number = number(i, c.item)) }, own(part) + mapOf(
             "epgApi" to if (library.raw.fromPlaylist || !on("guide")) null else account.api(), "prev" to previous?.takeIf { it !== card }?.let { channel(it) }))
+    }
+
+    /** your own guide's next day or so, for the channel list and info in the player */
+    private fun own(part: List<ChannelCard>): Map<String, Any?> {
+        val ask = ownGuide ?: return emptyMap(); val out = LinkedHashMap<String, Any?>()
+        for (c in part) {
+            val l = ask(c.item.id).filter { it.end > now - 3_600_000 && it.start <= now + 30 * 3_600_000L }.take(30)
+            if (l.isNotEmpty()) out[c.item.id] = l.map { listOf(it.start, it.end, it.title, it.description.take(120)) }
+            if (out.size >= 600) break
+        }
+        return if (out.isEmpty()) emptyMap() else mapOf("xmltv" to out, "xmltvForced" to out.keys.filter { it in ownPicks })
     }
 
     fun movie(card: TitleCard, version: Title = card.item, fromSeconds: Double? = null): String {
@@ -52,7 +67,8 @@ class PlayRequest(
         val own = Xtream.movieLinks(version, owner(version.id))
         val file = localFile(version.key)?.let { listOf(Xtream.Link(it, version.ext)) }.orEmpty()
         val versions = if (!on("verSwitch")) null else (listOf(version) + card.versions.filter { it !== version }).map { version(it, Xtream.movieLinks(it, owner(it.id)), false) }
-        return message("movie", 0, listOf(mapOf("key" to version.key, "title" to card.name, "sub" to library.categoryName(Kind.MOVIE, version.cat), "urls" to links(file + own), "resume" to (resume * 1000).toLong(), "hist" to hist, "vers" to versions)))
+        return message("movie", 0, listOf(mapOf("key" to version.key, "title" to card.name, "sub" to library.categoryName(Kind.MOVIE, version.cat), "urls" to links(file + own), "resume" to (resume * 1000).toLong(), "hist" to hist, "vers" to versions,
+            "subq" to mapOf("type" to "movie", "tmdb" to card.pick { it.tmdb }, "name" to card.name, "year" to card.year))))
     }
 
     /** An episode, with the rest of the series as a queue. */
@@ -67,7 +83,8 @@ class PlayRequest(
             val resume = if (i == at && fromSeconds != null) fromSeconds else past[e.key]?.resume ?: 0.0
             mapOf("key" to e.key, "title" to card.name, "sub" to "${e.label} · ${e.title}", "resume" to (resume * 1000).toLong(), "hist" to hist(i),
                 "urls" to links(localFile(e.key)?.let { listOf(Xtream.Link(it, e.ext)) }.orEmpty() + Xtream.episodeLink(e, account)),
-                "skip" to mapOf("tmdb" to card.pick { it.tmdb }, "s" to e.season, "e" to e.number))
+                "skip" to mapOf("tmdb" to card.pick { it.tmdb }, "s" to e.season, "e" to e.number),
+                "subq" to mapOf("type" to "tv", "tmdb" to card.pick { it.tmdb }, "name" to card.name, "year" to card.year, "s" to e.season, "e" to e.number))
         }
         saved.started(hist(at))
         return message("ep", at, items)

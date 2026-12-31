@@ -18,6 +18,8 @@ object PlaySession {
     @Volatile var payload: String? = null
     @Volatile var onPlayed: ((String) -> Unit)? = null
     fun reportPlayed(json: String) { onPlayed?.invoke(json) }
+    /** set while the player is on the screen: a programme you asked for starts now. Title, "channel · time", and what to do on yes. */
+    @Volatile var ask: ((String, String, () -> Unit) -> Unit)? = null
 }
 
 fun Context.isTvDevice(): Boolean {

@@ -26,8 +26,22 @@ sealed interface Overlay {
     class EditProfile(val id: String?) : Overlay
     class SendToTv(val address: String, val code: String) : Overlay
     class Reading(val title: String, val what: String) : Overlay
+    class SameAs(val key: String) : Overlay
+    class OwnGuidePicker(val key: String) : Overlay
+    class EditList(val id: String) : Overlay
+    class GuideSearch(val query: String = "") : Overlay
+    class BigFilm(val key: String, val version: String, val from: Double?) : Overlay
+    class Reminder(val about: Map<*, *>, val counts: Boolean) : Overlay
+    class Settings(val section: String? = null) : Overlay
+    data object Ask : Overlay
+    data object OwnGuideSetup : Overlay
+    data object SecondProvider : Overlay
+    data object SubtitleSites : Overlay
+    data object FindTv : Overlay
+    data object PairCode : Overlay
+    data object Report : Overlay
+    data object Tour : Overlay
     data object Menu : Overlay
-    data object Settings : Overlay
     data object WhoIsWatching : Overlay
     data object Profiles : Overlay
     data object HomeRows : Overlay
@@ -60,7 +74,21 @@ fun Overlays(app: AppModel) {
             is Overlay.SendToTv -> SendToTv(o.address, o.code, close)
             is Overlay.Reading -> Reading(o.title, o.what, close)
             Overlay.Menu -> AccountMenu(close)
-            Overlay.Settings -> Settings(close)
+            is Overlay.Settings -> Settings(o.section, close)
+            is Overlay.SameAs -> SameAs(o.key, close)
+            is Overlay.OwnGuidePicker -> OwnGuidePicker(o.key, close)
+            is Overlay.EditList -> EditList(o.id, close)
+            is Overlay.GuideSearch -> GuideSearch(o.query, close)
+            is Overlay.BigFilm -> BigFilm(o, close)
+            is Overlay.Reminder -> ReminderWindow(o.about, o.counts, close)
+            Overlay.Ask -> AskWindow(close)
+            Overlay.OwnGuideSetup -> OwnGuideSetup(close)
+            Overlay.SecondProvider -> SecondProvider(close)
+            Overlay.SubtitleSites -> SubtitleSites(close)
+            Overlay.FindTv -> FindTv(close)
+            Overlay.PairCode -> PairCode(close)
+            Overlay.Report -> ReportWindow(close)
+            Overlay.Tour -> Tour(close)
             Overlay.WhoIsWatching -> WhoIsWatching(close)
             Overlay.Profiles -> ManageProfiles(close)
             Overlay.HomeRows -> HomeRowsEditor(close)
@@ -68,7 +96,7 @@ fun Overlays(app: AppModel) {
             Overlay.Downloads -> DownloadsWindow(close)
             Overlay.Recordings -> RecordingsWindow(close)
             Overlay.Update -> UpdateWindow(close)
-            Overlay.Search -> Typing("Search movies, series and channels", app.query, onClose = close) { app.query = it.trim(); close() }
+            Overlay.Search -> Typing("Search movies, series and channels", app.query, onClose = close, below = { RecentSearches { app.query = it; close() } }) { app.query = it.trim(); close() }
         }
     }
 }
