@@ -11,7 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.streamme.core.*
@@ -101,9 +100,9 @@ fun ChannelRow(card: ChannelCard, number: Int, on: Boolean, modifier: Modifier =
 @Composable fun CatchUpMark(days: Int) { val p = LocalPalette.current
     Row(Modifier.background(p.accent.copy(alpha = .13f), CircleShape).padding(horizontal = 7.dp, vertical = 3.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) { Icon(Icons.arc, tint = p.accent, size = 12.dp, name = "Catch-up"); if (days > 0) Label("$days d", size = 11.sp, color = p.accent, weight = FontWeight.Bold) } }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Facts(vararg parts: String, rating: Double = 0.0, size: Dp = 14.dp) = Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    if (rating > 0) Label("★ ${stars(rating)}", size = size.value.sp, color = LocalPalette.current.gold, weight = FontWeight.Bold, lines = 1)
-    for (x in parts) if (x.isNotEmpty()) Label(x, Modifier.weight(1f, false), size.value.sp, LocalPalette.current.muted, lines = 1)
+fun Facts(vararg parts: String, rating: Double = 0.0) = FlowRow(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(2.dp)) {
+    if (rating > 0) Label("★ ${stars(rating)}", size = 14.sp, color = LocalPalette.current.let { if (it.light) Color(0xFF946200) else it.gold }, weight = FontWeight.Bold, lines = 1)
+    for (x in parts) if (x.isNotEmpty()) Muted(x, lines = 1)
 }
-

@@ -49,4 +49,4 @@ jobs:
       # small copies in the log, for when the files can't be downloaded
       - name: Pictures in the log
         if: always()
-        run: for f in app/build/screens/*.jpg; do [ -f "$f" ] && echo "PIC $(basename "$f") $(base64 -w0 "$f")"; done; true
+        run: for f in app/build/screens/tv-*.jpg app/build/screens/phone-0[34589]*.jpg app/build/screens/tablet-0[34]*.jpg; do [ -f "$f" ] && echo "PIC $(basename "$f") $(base64 -w0 "$f")"; done; true

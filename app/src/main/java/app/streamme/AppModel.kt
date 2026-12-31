@@ -89,7 +89,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     /* ---------- small things the screens ask for ---------- */
     fun now(): Long = System.currentTimeMillis() + (info?.clockSkew ?: 0)
     fun toast(text: String) { scope.launch { Toast.makeText(ctx, text, Toast.LENGTH_LONG).show() } }
-    fun clock(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT, english).format(Date(ms))
+    /** 20:30 or 8:30 PM, whichever this device is set to */
+    fun clock(ms: Long): String = java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a", Locale.ENGLISH).format(Date(ms))
     fun date(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM, english).format(Date(ms))
     /** English words, with the clock and dates the way this device's country writes them */
     private val english: Locale by lazy { Locale.Builder().setLanguage("en").setRegion(Locale.getDefault().country.takeIf { it.length == 2 } ?: "GB").build() }

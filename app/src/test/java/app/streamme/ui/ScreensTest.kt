@@ -3,6 +3,7 @@ package app.streamme.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -61,14 +62,27 @@ abstract class Screens {
         }
     }
 
-    private fun settle(ms: Long = 1500) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); main.idleFor(Duration.ofMillis(step)); Thread.sleep(4) } }
+    private fun settle(ms: Long = 1500, real: Long = 4) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); main.idleFor(Duration.ofMillis(step)); Thread.sleep(real) } }
     private fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!ok()) { settle(200); if (System.currentTimeMillis() > end) throw AssertionError("Waited too long for: $what") } }
 
     private fun draw(name: String, v: View, under: View? = null) {
         val b = Bitmap.createBitmap(v.rootView.width.coerceAtLeast(1), v.rootView.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(b)
         under?.rootView?.draw(c); v.rootView.draw(c)
-        val half = if (b.width > 1300 || b.height > 1300) 2 else 1; val small = Bitmap.createScaledBitmap(b, b.width / half, b.height / half, true)
-        File("build/screens").apply { mkdirs() }.let { d -> File(d, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 62, it) } }
+        val half = if (b.width > 1300 || b.height > 1300) 2 else 1; val small = Bitmap.createScaledBitmap(b, b.width * 5 / 6 / half, b.height * 5 / 6 / half, true)
+        File("build/screens").apply { mkdirs() }.let { d -> File(d, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 50, it) } }
+    }
+
+    /** goes through the app with only the remote's buttons */
+    private fun remote(app: AppModel, a: ComponentActivity, shot: (String) -> Unit) {
+        fun key(vararg codes: Int) { for (k in codes) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); settle(300, 6) } }
+        val down = KeyEvent.KEYCODE_DPAD_DOWN; val up = KeyEvent.KEYCODE_DPAD_UP; val left = KeyEvent.KEYCODE_DPAD_LEFT; val right = KeyEvent.KEYCODE_DPAD_RIGHT; val ok = KeyEvent.KEYCODE_DPAD_CENTER
+        app.go(Page.LIST); settle(500); app.go(Page.HOME); settle(1500, 10); shot("20-remote-home")
+        key(down); shot("21-remote-down"); key(down, down); shot("22-remote-rows"); key(right, right, right); shot("23-remote-right")
+        key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); app.overlays.clear(); settle(400)
+        key(left, left, left, left); shot("24-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); shot("25-remote-live")
+        key(down, down); shot("26-remote-channel"); key(right); shot("27-remote-side"); key(left, up)
+        app.go(Page.GUIDE); settle(2500, 40); key(right, down, right); shot("28-remote-guide"); key(right, right, right, right, right); shot("29-remote-guide-later")
+        app.go(Page.MOVIES); settle(1500, 10); key(down, right, right, down); shot("30-remote-grid"); app.go(Page.HOME); settle(500)
     }
 
     protected fun tour(device: String, tv: Boolean) {
@@ -79,7 +93,7 @@ abstract class Screens {
         activity.setContent { StreamMe(app) }; app.start(); settle()
         val page = activity.window.decorView
         fun shot(name: String) { settle(); draw("$device-$name", page) }
-        fun over(name: String, o: Overlay) { app.open(o); settle(2500); val d = ShadowDialog.getLatestDialog(); draw("$device-$name", d.window!!.decorView, page); app.close(o); settle(400) }
+        fun over(name: String, o: Overlay) { app.open(o); settle(2000, 15); val d = ShadowDialog.getLatestDialog(); draw("$device-$name", d.window!!.decorView, page); app.close(o); settle(400) }
 
         assertEquals(Stage.SIGN_IN, app.stage); shot("01-signin")
         app.signIn("http://tv.example:8080", "demo", "demo", true); until("the library") { app.stage == Stage.READY }
@@ -89,13 +103,14 @@ abstract class Screens {
         app.saved.started(mapOf("key" to "ep:9001", "k" to "ep", "id" to "9001", "name" to "x", "seriesId" to "4", "label" to "S1:E2"), 900.0, 2700.0); app.touch()
         assertEquals(2, app.mine.goOn.size)
         shot("02-home")
-        app.go(Page.LIVE); settle(2500); shot("03-live"); app.go(Page.GUIDE); settle(2500); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")
+        app.go(Page.LIVE); settle(3000, 40); shot("03-live"); app.go(Page.GUIDE); settle(3000, 40); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")
         app.query = "shadow"; until("search") { true }; shot("07-search"); app.query = ""; app.go(Page.HOME); settle(300)
         over("08-movie", Overlay.Details(app.library!!.movies[3].key)); over("09-series", Overlay.Details("series:4")); over("10-versions", Overlay.Versions(app.library!!.movies[3].key))
         over("11-settings", Overlay.Settings); over("12-menu", Overlay.Menu); over("13-categories", Overlay.Categories("movie", Kind.MOVIE)); over("14-pin", Overlay.NewPin()); over("15-channel", Overlay.ChannelMenu("live:1")); over("16-homerows", Overlay.HomeRows)
         // starting again opens the saved library straight away
         val again = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv); settle(300); again.start(); until("the saved library") { again.stage == Stage.READY }; assertTrue(again.mine.keys.contains("movie:5"))
         for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
+        if (tv) remote(app, activity, ::shot)
         app.saveTheme("light", "blue"); shot("17-light")
     }
 }
