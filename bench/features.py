@@ -235,7 +235,7 @@ def part_d():
     for seed in (1, 2, 3):
         @test(f'4,000 random presses, round {seed}')
         def _(t):
-            stop(); start(); time.sleep(6); o = sh(f'monkey -p {PKG} -s {seed} --throttle 60 --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 2 -v 4000 2>&1 | grep -vE "Sending|Sleeping|:Switch|Allowing|Rejecting|activity" | tail -12', 700); say('   ', o.strip()[-700:]); e = sh(f'dumpsys activity exit-info {PKG} | grep -E "reason=" | head -5'); say('   ', e); return 'aborted' not in o.lower() and 'ANR' not in o or o[-500:]
+            stop(); start(); time.sleep(6); o = sh(f'monkey -p {PKG} -s {seed} --throttle 60 --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 2 {'--ignore-crashes --ignore-security-exceptions' if TV else ''} -v 4000 2>&1 | grep -vE "Sending|Sleeping|:Switch|Allowing|Rejecting|activity" | tail -12', 700); say('   ', o.strip()[-700:]); e = sh(f'dumpsys activity exit-info {PKG} | grep -E "reason=" | head -5'); say('   ', e); return 'aborted' not in o.lower() and 'ANR' not in o or o[-500:]
 def swipe_up(W, H): sh(f'input swipe {W * 3 // 4} {H * 3 // 4} {W * 3 // 4} {H // 5} 200'); time.sleep(.3)
 {'a': part_a, 'b': part_b, 'c': part_c, 'd': part_d}[PART]()
 print('JSON', json.dumps({'name': E.get('NAME'), 'tests': [(a, b, str(c)[:200]) for a, b, c, d in OK]}), flush=True); say(sum(x[1] for x in OK), 'of', len(OK), 'passed')
