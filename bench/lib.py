@@ -92,6 +92,7 @@ def setup():
     r = run(['adb', 'install', '-r', '-g', '/tmp/app/app-release.apk'], 300); say('install', (r.stdout + r.stderr).strip()[-120:]); sh('logcat -G 4M')
     say('device: Android', sh('getprop ro.build.version.release').strip(), 'API', sh('getprop ro.build.version.sdk').strip(), sh('uname -m').strip(), '| root:', sh('id -u').strip(), '|', sh('cat /proc/meminfo | head -1').strip(), '| cores', sh('nproc').strip(), '| heap', sh('getprop dalvik.vm.heapgrowthlimit').strip(), '/', sh('getprop dalvik.vm.heapsize').strip(), '|', sh('wm size').strip(), sh('wm density').strip())
 def signin(user, trial=False):
+    if os.environ.get('STILL'): sh('settings put global animator_duration_scale 0')
     log.clear(); start(); log.wait('activity', 60); time.sleep(3)
     if trial: bench('trial|1')
     for _ in range(4):

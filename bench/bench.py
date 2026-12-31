@@ -13,8 +13,10 @@ def throttle(part):
     for i, t in enumerate(v):
         d = f'/sys/fs/cgroup/bench/c{i}'; e += run(f'sudo sh -c "mkdir -p {d}; echo threaded > {d}/cgroup.type"').stderr + run('sudo sh -c "echo +cpu > /sys/fs/cgroup/bench/cgroup.subtree_control"').stderr + run(f'sudo sh -c "echo {t} > {d}/cgroup.threads; echo {max(1000, int(10000 * part))} 10000 > {d}/cpu.max"').stderr
     say('limited', len(v), 'processor threads to', round(part, 3), e.strip()[:400])
+WH = [0, 0]
 def swipe(n, up=True, ms=250):
-    W, H = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]);
+    if not WH[0]: WH[:] = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1])
+    W, H = WH
     if sh('dumpsys window displays | grep -m1 cur=').find(f'cur={H}x{W}') >= 0: W, H = H, W
     a, b = (int(H * .78), int(H * .25)) if up else (int(H * .3), int(H * .85))
     for _ in range(n): sh(f'input swipe {W // 2} {a} {W // 2} {b} {ms}'); time.sleep(.5)
@@ -81,7 +83,7 @@ for u in USERS:
         r = go('movie:5', 60); rec('film of 40 Mbit/s ms', r[0])
         for i in range(4): time.sleep(12); say(mem('big film'))
         say([y for _, y in log.marks()][-6:]); check_crash('big film'); say('still running:', bool(pid())); key(4); key(4); time.sleep(3)
-    log.clear(); bench('gc'); time.sleep(3); t = uptime(); bench('refresh'); r = log.wait('refreshed', 300, t - 200); rec(u + ' update of the library ms', r[0] - t if r else None); say('still running:', bool(pid())); say([y for _, y in log.marks() if 'heap' in y]); check_crash('refresh')
+    log.clear(); bench('gc'); time.sleep(3); t = uptime(); bench('refresh'); r = log.wait('refreshed', 300, t - 200); _ = [say('  log', y[:220]) for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search('OutOfMemory|am_proc_died|am_kill|lowmemorykiller|has died|Killing', y) and 'streamme' in y][-6:] if not pid() else 0; rec(u + ' update of the library ms', r[0] - t if r else None); say('still running:', bool(pid())); say([y for _, y in log.marks() if 'heap' in y]); check_crash('refresh')
     say('killed by Android:', len(re.findall(r'(?i)kill.*app\.streamme|lowmemorykiller.*streamme', adb('logcat', '-d')))); stop()
 # the same with the trial changes: names read on every core, and search without patterns
 if E.get('TRIAL') == '1':

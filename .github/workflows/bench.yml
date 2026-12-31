@@ -66,6 +66,7 @@ jobs:
           SIZE: ${{ matrix.d.size }}
           DENSITY: ${{ matrix.d.density }}
           PART: ${{ matrix.d.part }}
+          STILL: ${{ matrix.d.still }}
           TRIAL: ${{ matrix.d.trial }}
         with:
           api-level: ${{ matrix.d.api }}
