@@ -112,7 +112,7 @@ fun LazyListScope.row(title: String, icon: ImageVector, more: (() -> Unit)? = nu
         LazyRow(Modifier.fillMaxWidth().focusRestorer().focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }.focusGroup(), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             cards()
             // with a remote the row's title can't be pressed, so the way to all of it is the last card
-            if (more != null && tv) item("all") { Column(Modifier.padding(vertical = 20.dp).press(12.dp, onClick = more).background(p.surface).size(110.dp, 96.dp), Arrangement.Center, Alignment.CenterHorizontally) { Icon(Icons.chevR, tint = p.accent, size = 24.dp); Label("See all", size = 14.sp, weight = FontWeight.SemiBold) } }
+            if (more != null && tv) item("all") { Column(Modifier.padding(vertical = 3.dp).press(12.dp, onClick = more).background(p.surface).size(104.dp, 78.dp), Arrangement.Center, Alignment.CenterHorizontally) { Icon(Icons.chevR, tint = p.accent, size = 24.dp); Label("See all", size = 14.sp, weight = FontWeight.SemiBold) } }
         }
     }
 }
