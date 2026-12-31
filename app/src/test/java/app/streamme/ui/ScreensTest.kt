@@ -32,7 +32,7 @@ import org.robolectric.shadows.ShadowDialog
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
-class ScreensTest {
+abstract class Screens {
     private val words1 = listOf("Broken", "Silent", "Wild", "Hidden", "Last", "Golden", "Lost", "Northern"); private val words2 = listOf("Harbor", "Garden", "Signal", "River", "Shadow", "Winter", "Station", "Mountain", "Letter")
     private fun name(i: Int) = "The ${words1[i % 8]} ${words2[i / 8 % 9]}" + if (i >= 72) " ${i / 72 + 1}" else ""
 
@@ -61,16 +61,17 @@ class ScreensTest {
         }
     }
 
-    private fun settle(ms: Long = 1500) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { main.idleFor(Duration.ofMillis(step)); Thread.sleep(4) } }
+    private fun settle(ms: Long = 1500) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); main.idleFor(Duration.ofMillis(step)); Thread.sleep(4) } }
     private fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!ok()) { settle(200); if (System.currentTimeMillis() > end) throw AssertionError("Waited too long for: $what") } }
 
     private fun draw(name: String, v: View, under: View? = null) {
         val b = Bitmap.createBitmap(v.rootView.width.coerceAtLeast(1), v.rootView.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(b)
         under?.rootView?.draw(c); v.rootView.draw(c)
-        File("build/screens").apply { mkdirs() }.let { d -> File(d, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 72, it) } }
+        val half = if (b.width > 1300 || b.height > 1300) 2 else 1; val small = Bitmap.createScaledBitmap(b, b.width / half, b.height / half, true)
+        File("build/screens").apply { mkdirs() }.let { d -> File(d, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 62, it) } }
     }
 
-    private fun tour(device: String, tv: Boolean) {
+    protected fun tour(device: String, tv: Boolean) {
         val dir = File.createTempFile("app", "").apply { delete(); mkdirs() }
         val app = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv)
         app.store["feat"] = mapOf("updates" to false)
@@ -97,8 +98,9 @@ class ScreensTest {
         for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
         app.saveTheme("light", "blue"); shot("17-light")
     }
-
-    @Test @Config(qualifiers = "w400dp-h860dp-port-xhdpi") fun phone() = tour("phone", false)
-    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tv() = tour("tv", true)
-    @Test @Config(qualifiers = "w1200dp-h800dp-land-mdpi") fun tablet() = tour("tablet", false)
 }
+
+// one class each: every test class runs in a process of its own (see build.gradle.kts)
+class PhoneScreensTest : Screens() { @Test @Config(qualifiers = "w400dp-h860dp-port-xhdpi") fun phone() = tour("phone", false) }
+class TvScreensTest : Screens() { @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi") fun tv() = tour("tv", true) }
+class TabletScreensTest : Screens() { @Test @Config(qualifiers = "w1200dp-h800dp-land-mdpi") fun tablet() = tour("tablet", false) }
