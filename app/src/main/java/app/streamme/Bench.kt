@@ -14,6 +14,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.FrameMetrics
+import app.streamme.ui.Page
 import androidx.core.content.ContextCompat
 
 /** Only on the test branch: times in the log, and a few commands so a script can drive the app. */
@@ -39,7 +40,7 @@ object Bench {
                     "frames0" -> synchronized(frames) { frames.clear() }
                     "frames" -> synchronized(frames) { report(x.getOrElse(1) { "" }) }
                     "query" -> { asked = SystemClock.elapsedRealtime(); app.query = x[1] }
-                    "page" -> { asked = SystemClock.elapsedRealtime(); app.go(app.streamme.ui.Page.valueOf(x[1])) }
+                    "page" -> { asked = SystemClock.elapsedRealtime(); app.go(Page.valueOf(x[1])) }
                     "open" -> app.openKey(x[1])
                     "play" -> { val l = app.library!!; if (x[1].startsWith("live:")) l.channel(x[1])?.let { app.play(it, l.channels.filter { c -> !c.item.isHeading }.take(200)) } else l.title(x[1])?.let { app.play(it) } }
                     "refresh" -> app.refresh(true)
