@@ -19,7 +19,8 @@ android {
     defaultConfig {
         applicationId = "app.streamme"
         minSdk = 23
-        targetSdk = 35
+        // 34, not 35: for apps made for 35, Android 15 doesn't let a recording go on after a restart, and stops long ones
+        targetSdk = 34
         versionCode = buildNumber
         versionName = versionText
         ndk {
@@ -28,8 +29,8 @@ android {
         }
     }
 
-    // One fixed key, so every new build can be installed over the previous one.
-    // It is in this repository on purpose: anyone who builds StreamMe can install over their own copy.
+    // The key of version 1.0 and of test builds. It is in this repository, so it proves nothing about who made an APK.
+    // Releases get StreamMe's own secret key on top of it (see .github/workflows/build.yml).
     signingConfigs {
         create("streamme") {
             storeFile = file("reelbox.keystore")

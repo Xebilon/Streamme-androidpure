@@ -1,5 +1,6 @@
 package app.streamme.ui
 
+import app.streamme.TvLink
 import app.streamme.player.Recorder
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -97,11 +98,11 @@ fun CountryPicker(first: Boolean, close: () -> Unit) = Window(close) {
 /* ---------- the PIN ---------- */
 @Composable
 fun PinWindow(why: String, check: Boolean, close: () -> Unit, done: (String) -> Unit) = Popup(close) {
-    val app = LocalApp.current; val p = LocalPalette.current; var pin by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf(false) }
-    fun type(d: String) { if (pin.length >= 4) return; wrong = false; pin += d; if (pin.length == 4) { if (check && !app.saved.checkPin(pin)) { pin = ""; wrong = true } else { val x = pin; close(); done(x) } } }
+    val app = LocalApp.current; val p = LocalPalette.current; var pin by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf("") }
+    fun type(d: String) { if (pin.length >= 4) return; wrong = ""; pin += d; if (pin.length == 4) { val wait = if (check) app.saved.pinWait() else 0; if (wait > 0) { pin = ""; wrong = "Too many tries. Wait ${if (wait > 90_000) "${(wait + 59_999) / 60_000} minutes" else "${(wait + 999) / 1000} seconds"}." } else if (check && !app.saved.tryPin(pin)) { pin = ""; wrong = "That PIN isn’t right. Try again." } else { val x = pin; close(); done(x) } } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Label(why, size = 19.sp, weight = FontWeight.Bold, align = TextAlign.Center); Row(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) { repeat(4) { Box(Modifier.size(15.dp).background(if (it < pin.length) p.accent else p.surface2, CircleShape)) } }
-        Label(if (wrong) "That PIN isn’t right. Try again." else " ", size = 13.sp, color = p.live)
+        Label(wrong.ifEmpty { " " }, size = 13.sp, color = p.live)
         for (row in listOf("123", "456", "789", " 0<")) Row(Modifier.padding(5.dp), Arrangement.spacedBy(12.dp)) { for (d in row) when (d) { ' ' -> Spacer(Modifier.size(62.dp, 50.dp)); '<' -> Box(Modifier.press(12.dp) { pin = pin.dropLast(1) }.size(62.dp, 50.dp), Alignment.Center) { Icon(Icons.back, name = "Delete") }; else -> Box((if (d == '5') Modifier.startHere() else Modifier).press(12.dp) { type("$d") }.background(p.surface).size(62.dp, 50.dp), Alignment.Center) { Label("$d", size = 20.sp, weight = FontWeight.SemiBold) } } }
     }
 }
@@ -161,8 +162,8 @@ fun SendToTv(address: String, code0: String, close: () -> Unit) = Popup(close) {
     Field(host, { host = it }, "192.168.1.20:8790", label = "TV address", type = KeyboardType.Uri); Spacer(Modifier.height(10.dp)); Field(code, { code = it }, "123 456", label = "Code on the TV", type = KeyboardType.Number)
     Row(Modifier.padding(top = 10.dp).press { all = !all }.padding(6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Tick(all); Label("Also send profiles, My List, history and settings", size = 14.sp) }; if (note.isNotEmpty()) Muted(note)
     Buttons { Btn("Send to the TV", icon = Icons.tv, look = Look.PRIMARY, enabled = !busy) { val h = host.trim().substringAfter("://").substringBefore('/'); val c = code.filter { it.isDigit() }
-        if (h.isEmpty() || c.length != 6) note = "Type the address and the 6-digit code from the TV." else { busy = true; note = "Sending…"
-            val a = app.account; val body = Json.write(mapOf("code" to c, "server" to if (app.fromFile) "" else a.server, "user" to if (app.fromFile) "" else a.user, "pass" to if (app.fromFile) "" else a.pass) + if (all) mapOf("backup" to Json.parse(app.backup())) else emptyMap())
+        if (h.isEmpty() || c.length != 6) note = "Type the address and the 6-digit code from the TV." else if (!TvLink.atHome(h)) note = "Type the numbers the TV shows, like 192.168.1.20:8790. Your sign-in is only sent inside your home network." else { busy = true; note = "Sending…"
+            val a = app.account; val body = Json.write(mapOf("code" to c, "server" to if (app.fromFile) "" else a.server, "user" to if (app.fromFile) "" else a.user, "pass" to if (app.fromFile) "" else a.pass) + if (all) mapOf("backup" to Json.parse(app.backup(true))) else emptyMap())
             scope.launch { val r = try { withContext(Dispatchers.IO) { val u = URL("http://$h/setup").openConnection() as HttpURLConnection; u.connectTimeout = 8000; u.readTimeout = 10000; u.requestMethod = "POST"; u.doOutput = true; u.setRequestProperty("Content-Type", "application/json"); val b = body.toByteArray(); u.setFixedLengthStreamingMode(b.size); u.outputStream.use { it.write(b) }; u.responseCode.also { u.disconnect() } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { 0 }
                 busy = false; when (r) { 200 -> { app.toast("Sent. The TV is signing in."); close() }; 403 -> note = "That code didn’t match. Check the code on the TV."; 0 -> note = "Couldn’t reach the TV. Check the address, and that both are on the same Wi-Fi."; else -> note = "The TV didn’t accept it. Open the setup screen on the TV again." } } } }; Btn("Cancel", onClick = close) }
 }

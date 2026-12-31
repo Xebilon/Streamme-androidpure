@@ -43,18 +43,21 @@ object Device {
 }
 
 /** Fetches addresses. An answer is read while it arrives, and leaving the screen stops it at once. */
-class AndroidHttp : Http {
-    override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T = withContext(Dispatchers.IO) {
+class AndroidHttp(private val on: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO) : Http {
+    override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T = withContext(on) {
         val job = currentCoroutineContext().job
-        val c = open(url)
-        val stop = job.invokeOnCompletion { if (job.isCancelled) try { c.disconnect() } catch (_: Exception) {} }
+        // leaving stops it at once, also while the server is still thinking
+        var c: HttpURLConnection? = null
+        @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
+        val stop = job.invokeOnCompletion(onCancelling = true) { val u = c; if (job.isCancelled && u != null) Thread { try { u.disconnect() } catch (_: Exception) {} }.start() }
         try {
+            open(url) { c = it }; val c = c!!
             val code = c.responseCode
             if (code !in 200..299) throw HttpStatus(code)
             unzipped(Counted(c.inputStream, job, onBytes)).reader(Charsets.UTF_8).buffered(32 * 1024).use(read)
         } catch (e: IOException) {
             if (job.isCancelled) throw kotlinx.coroutines.CancellationException("Stopped") else throw e
-        } finally { stop.dispose(); c.disconnect() }
+        } finally { stop.dispose(); c?.disconnect() }
     }
 
     /** guides often come as a .gz file */
@@ -63,14 +66,14 @@ class AndroidHttp : Http {
         return if (zip) java.util.zip.GZIPInputStream(b, 32 * 1024) else b
     }
 
-    private fun open(first: String): HttpURLConnection {
+    private fun open(first: String, now: (HttpURLConnection) -> Unit) {
         var u = try { URL(first) } catch (_: Exception) { throw IOException("Bad address") }
         repeat(6) {
             val c = u.openConnection() as? HttpURLConnection ?: throw IOException("Bad address")
-            c.instanceFollowRedirects = false   // (Android doesn't follow one from http to https by itself)
+            now(c); c.instanceFollowRedirects = false   // (Android doesn't follow one from http to https by itself)
             c.connectTimeout = 20_000; c.readTimeout = 60_000
             c.setRequestProperty("User-Agent", Device.userAgent); c.setRequestProperty("Accept", "*/*")
-            if (c.responseCode !in 300..399) return c
+            if (c.responseCode !in 300..399) return
             val to = c.getHeaderField("Location"); c.disconnect()
             u = URL(u, to ?: throw IOException("Redirected to nowhere"))
         }

@@ -128,7 +128,7 @@ class MultiViewActivity : ComponentActivity() {
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (t.player !== p) return
-                if (urlAt < ch.urls.lastIndex) { urlAt++; load(); return }   // the other format first
+                if (urlAt < ch.urls.lastIndex) { urlAt++; load(); return }   // the other format, then the channel's other versions
                 t.label.text = "${ch.name} · won’t play (the account may be busy)"
                 t.label.setTextColor(0xFFFFB4AB.toInt())
             }

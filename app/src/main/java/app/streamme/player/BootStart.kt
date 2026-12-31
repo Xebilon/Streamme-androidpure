@@ -34,6 +34,7 @@ class BootReceiver : BroadcastReceiver() {
         val a = intent.action ?: return
         if (a != Intent.ACTION_BOOT_COMPLETED && a != "android.intent.action.QUICKBOOT_POWERON") return
         try { Recorder.restore(context) } catch (_: Exception) {}   // recordings: their alarms again
+        try { Reminders.restore(context) } catch (_: Exception) {}
         if (!BootStart.isOn(context)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Settings.canDrawOverlays(context)) return
         try {

@@ -41,7 +41,10 @@ object Recorder {
     const val PRE = 60_000L
     const val POST = 180_000L
     private val running = ConcurrentHashMap<String, Thread>()
-    private val stopped = ConcurrentHashMap.newKeySet<String>()
+    private val stopped: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
+    /** what each recording is reading from: closing it is the only way to stop one that waits for the server */
+    private val reading = ConcurrentHashMap<String, HttpURLConnection>()
+    private const val KEEP_FREE = 150L * 1024 * 1024   // never fill the device to the brim
     @Volatile var watching = false          // the player is open (an account with one stream: catch-up copies wait)
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -95,8 +98,7 @@ object Recorder {
     }
 
     fun remove(c: Context, id: String) {
-        stopped += id
-        running[id]?.interrupt()
+        halt(id)
         cancelAlarm(c, id)
         val o = get(c, id)
         o?.optString("file")?.takeIf { it.isNotEmpty() }?.let { try { File(it).delete() } catch (_: Exception) {} }
@@ -108,7 +110,19 @@ object Recorder {
     }
 
     /** stop one that's recording now: what's saved so far is kept */
-    fun stop(c: Context, id: String) { stopped += id; running[id]?.interrupt() }
+    fun stop(c: Context, id: String) = halt(id)
+    private fun halt(id: String) { stopped += id; running[id]?.interrupt(); reading.remove(id)?.let { u -> Thread { try { u.disconnect() } catch (_: Exception) {} }.start() } }
+
+    /** after signing out: the addresses have the password in them. What is recorded stays; what is still to come goes. */
+    fun signedOut(c: Context) {
+        val a = load(c); val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i); val id = o.optString("id")
+            when (o.optString("state")) { "scheduled" -> { cancelAlarm(c, id); continue }; "recording" -> halt(id) }
+            o.remove("live"); o.remove("arc"); out.put(o)
+        }
+        save(c, out)
+    }
 
     /* ---------------- when ---------------- */
 
@@ -123,7 +137,10 @@ object Recorder {
     fun schedule(c: Context, o: JSONObject, at0: Long = whenToStart(o)) {
         val id = o.optString("id")
         val at = maxOf(at0, System.currentTimeMillis() + 1000)
-        if (at - System.currentTimeMillis() < 5000) { start(c, id); return }
+        if (at - System.currentTimeMillis() < 5000 && start(c, id)) return
+        alarm(c, id, at)
+    }
+    private fun alarm(c: Context, id: String, at: Long) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val pi = pending(c, id)
         try {
@@ -137,7 +154,7 @@ object Recorder {
     fun restore(c: Context) {
         val a = load(c)
         for (i in 0 until a.length()) {
-            val o = a.getJSONObject(i)
+            val o = a.getJSONObject(i); if (running.containsKey(o.optString("id"))) continue
             when (o.optString("state")) {
                 "scheduled" -> schedule(c, o)
                 "recording" -> if (o.optString("arc").isNotEmpty() || o.optLong("end") + POST > System.currentTimeMillis()) { o.put("state", "scheduled"); schedule(c, o, 0) } else o.put("state", "done")
@@ -146,10 +163,13 @@ object Recorder {
         save(c, a)
     }
 
-    fun start(c: Context, id: String) {
+    /** false when Android doesn't allow it right now */
+    fun start(c: Context, id: String): Boolean {
         val i = Intent(c, RecordService::class.java).putExtra("id", id)
-        try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) } catch (e: Exception) { Diag.log(c, "record: ${e.message}") }
+        return try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i); true } catch (e: Exception) { Diag.log(c, "record: ${e.message}"); false }
     }
+    /** Android said no (some versions do just after a restart): a little later, by alarm, it may */
+    fun later(c: Context, id: String) { val o = get(c, id) ?: return; if (o.optString("arc").isNotEmpty() || o.optLong("end") + POST > System.currentTimeMillis()) alarm(c, id, System.currentTimeMillis() + 60_000) }
 
     /* ---------------- the recording itself (on its own thread, in RecordService) ---------------- */
 
@@ -171,35 +191,44 @@ object Recorder {
             val state = when { ok && size > 512 * 1024 -> "done"; stopped.contains(id) && size > 512 * 1024 -> "done"; stopped.contains(id) -> "cancelled"; else -> "failed" }
             if (state == "cancelled" || state == "failed") { if (size < 512 * 1024) file.delete() }
             update(c, id) { x -> x.put("state", state); x.put("size", size); x.put("ended", System.currentTimeMillis()) }
-            running.remove(id)
-            if (state == "done") notifyDone(c, o.optString("title"), o.optString("ch"))
-            else if (state == "failed") notifyFailed(c, o.optString("title"))
+            running.remove(id); reading.remove(id)
+            if (state == "done") { if (roomLeft(file)) notifyDone(c, o.optString("title"), o.optString("ch")) else post(c, "Recorded only a part: ${o.optString("title")}", "The storage was full. Delete some recordings to make room.") }
+            else if (state == "failed") { if (roomLeft(file)) notifyFailed(c, o.optString("title")) else post(c, "Couldn’t record ${o.optString("title")}", "There is too little free space.") }
             done()
         }
         running[id] = t
         t.start()
     }
 
-    private fun open(u: String): HttpURLConnection {
-        val c = URL(u).openConnection() as HttpURLConnection
-        c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = true
-        c.setRequestProperty("User-Agent", "StreamMe (Android)")
-        return c
+    private fun open(first: String, id: String): HttpURLConnection {
+        var u = URL(first)
+        repeat(6) {
+            val c = u.openConnection() as HttpURLConnection
+            c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = false   // (Android doesn't go from http to https by itself)
+            c.setRequestProperty("User-Agent", "StreamMe (Android)")
+            reading[id] = c
+            val to = if (c.responseCode in 300..399) c.getHeaderField("Location") else null
+            if (to == null) return c
+            c.disconnect(); u = URL(u, to)
+        }
+        throw java.io.IOException("Redirected too many times")
     }
+    private fun roomLeft(f: File) = try { (f.parentFile ?: f).usableSpace > KEEP_FREE } catch (_: Exception) { true }
 
     /** a live stream: until the end time, connecting again after a drop */
     private fun live(u: String, file: File, until: Long, id: String): Boolean {
         var fails = 0; var got = 0L
         FileOutputStream(file, true).use { out ->
-            val buf = ByteArray(64 * 1024)
-            while (System.currentTimeMillis() < until && !stopped.contains(id) && fails < 30) {
+            val buf = ByteArray(64 * 1024); var look = 0L
+            while (System.currentTimeMillis() < until && !stopped.contains(id) && fails < 30 && roomLeft(file)) {
                 try {
-                    val c = open(u)
+                    val c = open(u, id)
                     if (c.responseCode !in 200..299) { c.disconnect(); fails++; Thread.sleep(4000); continue }
                     c.inputStream.use { inp ->
                         while (System.currentTimeMillis() < until && !stopped.contains(id)) {
                             val n = inp.read(buf); if (n < 0) break
                             out.write(buf, 0, n); got += n; fails = 0
+                            if (got - look > 20_000_000) { look = got; if (!roomLeft(file)) break }
                         }
                     }
                     c.disconnect()
@@ -212,13 +241,13 @@ object Recorder {
     /** a catch-up copy: the whole programme, from the start (three tries) */
     private fun copy(u: String, file: File, id: String): Boolean {
         repeat(3) { attempt ->
-            if (stopped.contains(id)) return false
+            if (stopped.contains(id) || !roomLeft(file)) return false
             try {
-                val c = open(u)
+                val c = open(u, id)
                 if (c.responseCode in 200..299) {
                     FileOutputStream(file, false).use { out -> c.inputStream.use { inp ->
-                        val buf = ByteArray(64 * 1024)
-                        while (!stopped.contains(id)) { val n = inp.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                        val buf = ByteArray(64 * 1024); var got = 0L; var look = 0L
+                        while (!stopped.contains(id)) { val n = inp.read(buf); if (n < 0) break; out.write(buf, 0, n); got += n; if (got - look > 20_000_000) { look = got; if (!roomLeft(file)) break } }
                     } }
                     c.disconnect()
                     if (file.length() > 512 * 1024) return true
@@ -255,6 +284,7 @@ object Recorder {
         val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_launcher_monochrome).setContentTitle(title).setContentText(text).setAutoCancel(true).build()
         try { NotificationManagerCompat.from(c).notify(title.hashCode(), n) } catch (_: SecurityException) {}
     }
+    fun stopAll() { for (id in running.keys.toList()) halt(id) }
     fun activeTitles(c: Context): String {
         val a = load(c); val out = mutableListOf<String>()
         for (i in 0 until a.length()) { val o = a.getJSONObject(i); if (running.containsKey(o.optString("id"))) out += o.optString("title") }
@@ -279,7 +309,8 @@ class RecordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val n = Recorder.ongoing(this, Recorder.activeTitles(this))
-        if (Build.VERSION.SDK_INT >= 29) startForeground(7100, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(7100, n)
+        try { if (Build.VERSION.SDK_INT >= 29) startForeground(7100, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(7100, n) }
+        catch (e: Exception) { Diag.log(this, "record: ${e.message}"); intent?.getStringExtra("id")?.let { Recorder.later(this, it) }; if (jobs == 0) stopSelf(); return START_NOT_STICKY }
         if (wake == null) try {
             wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StreamMe:record").apply { setReferenceCounted(false); acquire(8 * 3_600_000L) }
             @Suppress("DEPRECATION")
@@ -297,6 +328,9 @@ class RecordService : Service() {
         try { NotificationManagerCompat.from(this).notify(7100, Recorder.ongoing(this, Recorder.activeTitles(this))) } catch (_: SecurityException) {}
         return START_NOT_STICKY
     }
+
+    /** newer Android versions limit how long this may run: keep what there is and end in good order */
+    override fun onTimeout(startId: Int, fgsType: Int) { Recorder.stopAll(); finish() }
 
     private fun finish() {
         try { wake?.release() } catch (_: Exception) {}

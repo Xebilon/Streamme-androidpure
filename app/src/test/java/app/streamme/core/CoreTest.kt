@@ -44,7 +44,10 @@ class CoreTest {
             {"name":"Intersteller (2014)","stream_id":102,"category_id":"5","container_extension":"avi","is_adult":"0"}]""",
         "get_series" to """{"0":{"name":"The Show","series_id":7,"category_id":"9","releaseDate":"2019-02-03","genre":"Crime, Drama & Mystery","backdrop_path":["http://b/1.jpg"]}}"""))
 
-    private fun load(f: Fake, before: RawLibrary? = null, backups: List<String> = emptyList()) = runBlocking { Loader({ clock }, { "date" }).load(Api(f, account, backups), null, before) }
+    private fun load(f: Fake, before: RawLibrary? = null, backups: List<String> = emptyList()) = runBlocking {
+        val l = Loader({ clock }, { "date" }); val api = Api(f, account, backups)
+        if (before == null) l.load(api) else { val file = File.createTempFile("lib", ".bin"); try { val u = l.update(api, null, before, file); Loaded(Cache.load(file)!!, u.info, null, u.missing) } finally { file.delete() } }
+    }
 
     @Test fun loadsAProvider() {
         val r = load(provider()); val lib = Library.build(r.library)
@@ -221,5 +224,58 @@ class CoreTest {
         assertEquals(v, Json.parse(Json.write(v)))
         for (bad in listOf("", "{", "[1,", "{\"a\"}", "<html>", "\"x", "[1 2]")) assertNull(bad, Json.parseOrNull(bad))
         assertNull(Json.parseOrNull("[".repeat(5000)))
+    }
+
+    @Test fun `the same channel in two categories is one line in all, and in both categories`() {
+        val a = Channel("5", "SE: SVT1 HD", cat = "1"); val b = Channel("5", "SE: SVT1 HD", cat = "2"); val c = Channel("5", "SE: SVT1 HD", cat = "1")
+        val m = Title(Kind.MOVIE, "7", "Dune (2021)", cat = "3"); val n = Title(Kind.MOVIE, "7", "Dune (2021)", cat = "4")
+        val raw = RawLibrary(false, 1, emptyMap(), listOf(a, b, c), listOf(m, n), emptyList())
+        for (rules in listOf(Rules(), Rules(channelVersions = "off", mergeTitles = false))) {
+            val l = Library.build(raw, rules)
+            assertEquals(1, l.channels.size); assertEquals(1, l.channelsIn("1").size); assertEquals(1, l.channelsIn("2").size)
+            assertEquals(1, l.movies.size); assertEquals(1, l.titlesIn(Kind.MOVIE, "3").size); assertEquals(1, l.titlesIn(Kind.MOVIE, "4").size)
+        }
+    }
+
+    @Test fun `a playlist where every address ends the same`() {
+        val text = "#EXTM3U\n" + (1..9).joinToString("\n") { "#EXTINF:-1 group-title=\"SE\",Kanal $it\nhttp://x.com/play/$it/index.m3u8" } + "\n#EXTINF:-1,Ett\nhttp://x.com/live/u/p/44.ts\n#EXTINF:-1,Annan\nhttp://y.com/live/u/p/44.ts"
+        val raw = Playlist.read(text.reader(), 1)
+        assertEquals(11, raw.channels.map { it.id }.toSet().size); assertEquals("44", raw.channels[9].id)
+        assertEquals(raw.channels.map { it.id }, Playlist.read(text.reader(), 2).channels.map { it.id })   // the same next time
+    }
+
+    @Test fun `two programmes at the same time`() {
+        fun p(t: String) = mapOf("title" to t, "start_timestamp" to "1000000000", "stop_timestamp" to "1000003600")
+        assertEquals(1, Guide.read(mapOf("epg_listings" to listOf(p("a"), p("b")))).size)
+    }
+
+    @Test fun `an update keeps the order, the second provider and what didn't come`() {
+        fun films(n: Int, plus: Int = 0) = (1..n).joinToString(",", "[", "]") { """{"stream_id":${it + plus},"name":"Film $it (2020)","category_id":"1"}""" }
+        val f = object : Http {
+            var movies = films(1000); var fail = false
+            override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (java.io.Reader) -> T): T {
+                val second = "other" in url
+                return read((when (url.substringAfter("action=", "").substringBefore('&')) {
+                    "" -> """{"user_info":{"auth":1,"status":"Active","max_connections":"2"}}"""
+                    "get_live_streams" -> if (second) """[{"stream_id":9,"name":"SE: SVT 1 FHD"},{"stream_id":10,"name":"SE: Unknown"}]""" else """[{"stream_id":1,"name":"SE: SVT1 HD","category_id":"5","num":3}]"""
+                    "get_vod_streams" -> if (second) films(3, 5000) else if (fail) throw HttpStatus(500) else movies
+                    "get_series" -> "[]"
+                    else -> "[]"
+                }).reader())
+            }
+        }
+        val api = Api(f, account); val other = Api(f, Account("http://other.com", "u", "p")); val l = Loader({ clock }, { "date" })
+        val first = runBlocking { l.load(api, other) }
+        assertEquals((1..1000).map { "$it" } + listOf("b:5001", "b:5002", "b:5003"), first.library.movies.map { it.id }); assertEquals(listOf("1", "b:9"), first.library.channels.map { it.id })
+        val file = File.createTempFile("lib", ".bin")
+        runBlocking { l.update(api, other, first.library, file) }
+        val a = Cache.load(file)!!
+        assertEquals(first.library.movies.map { it.id to it.name }, a.movies.map { it.id to it.name }); assertEquals(first.library.channels.map { it.id }, a.channels.map { it.id }); assertEquals("5", a.channels[1].cat); assertEquals(3, a.channels[1].number); assertEquals(a.savedAt, Cache.savedAt(file))
+        f.fail = true
+        val u = runBlocking { l.update(api, null, a, file) }; assertTrue(u.missing.isEmpty()); assertEquals(1000, Cache.load(file)!!.movies.size)
+        // no films at the first sign-in: told, and asked for again
+        val none = runBlocking { l.load(api) }; assertEquals(setOf(Kind.MOVIE), none.missing); assertEquals(setOf(Kind.MOVIE), runBlocking { l.update(api, null, none.library, file) }.missing)
+        f.fail = false; assertTrue(runBlocking { l.update(api, null, none.library, file) }.missing.isEmpty()); assertEquals(1000, Cache.load(file)!!.movies.size)
+        assertEquals(0, file.parentFile!!.listFiles { x -> x.name.startsWith(file.name + ".") }!!.size); file.delete()
     }
 }

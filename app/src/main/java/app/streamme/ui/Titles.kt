@@ -35,6 +35,14 @@ import kotlinx.coroutines.delay
 private fun grid(): GridCells = GridCells.Adaptive(if (LocalPhone.current) 104.dp else 138.dp)
 private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { content() }
 
+/** instead of "Nothing here" when the provider left a whole list out */
+@Composable
+fun DidNotCome(app: AppModel, kind: Kind) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val what = when (kind) { Kind.LIVE -> "channels"; Kind.MOVIE -> "films"; else -> "series" }
+    NothingHere(if (app.updating) "Asking your provider for its $what again…" else "Your provider didn’t send its $what. StreamMe keeps trying by itself.", Icons.info)
+    if (!app.updating) Btn("Try again now", look = Look.PRIMARY) { app.refresh(false) }
+}
+
 @Composable
 fun Browse(app: AppModel, kind: Kind, modifier: Modifier) {
     val lib = app.library ?: return; val catalog = app.catalog ?: return; val f = shownOf(kind); val filter = f.filter; val cat = app.category[kind.id] ?: AppModel.ALL; val state = rememberLazyGridState()
@@ -56,7 +64,7 @@ fun Browse(app: AppModel, kind: Kind, modifier: Modifier) {
             }
         } }
         items(list, { it.key }) { c -> Poster(c, if (c === list.firstOrNull()) Modifier.startHere() else Modifier) }
-        if (list.isEmpty()) wide("none") { NothingHere(if (filter.count > 0) "Nothing matches these filters." else "Nothing here.", if (kind == Kind.MOVIE) Icons.film else Icons.series) }
+        if (list.isEmpty()) wide("none") { if (filter.count == 0 && kind in app.missing) DidNotCome(app, kind) else NothingHere(if (filter.count > 0) "Nothing matches these filters." else "Nothing here.", if (kind == Kind.MOVIE) Icons.film else Icons.series) }
     }
 }
 

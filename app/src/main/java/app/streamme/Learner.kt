@@ -1,5 +1,6 @@
 package app.streamme
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +16,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Films' genres, years, lengths and people are only in their own details at the provider. StreamMe looks them up in the
- * background and keeps them: one at a time and slowly on its own, faster while you filter or ask. Never while something
+ * background and keeps them: one at a time and slowly on its own (and only so many a day), faster while you filter or ask. Never while something
  * plays or StreamMe is in the background; slower if the provider is slow, and it stops if the provider stops answering.
  */
 class Learner(private val app: AppModel) {
@@ -23,7 +24,7 @@ class Learner(private val app: AppModel) {
     /** moves on every now and then as it learns: whatever uses the details is worked out again */
     var learned by mutableIntStateOf(0); private set
     private val queue = ArrayDeque<TitleCard>(); private val again = HashSet<String>()
-    private var jobs = SupervisorJob(); private var workers = 0; private var fast = false; private var gap = 900L; private var fails = 0; private var done = 0; private var saved = 0
+    private var jobs = SupervisorJob(); private var workers = 0; private var fast = false; private var gap = SLOW; private var fails = 0; private var done = 0; private var saved = 0
     private var file: File? = null; private var loading: Job? = null
 
     /** for another account, or after signing in */
@@ -32,7 +33,7 @@ class Learner(private val app: AppModel) {
         close(); file = f; book = FactBook(); learned++; val b = book
         jobs = SupervisorJob(); loading = app.scope.launch(jobs) { withContext(Dispatchers.IO) { b.load(f) }; learned++ }
     }
-    fun close() { save(); jobs.cancel(); workers = 0; queue.clear(); again.clear(); fast = false; gap = 900; fails = 0; file = null }
+    fun close() { save(); jobs.cancel(); workers = 0; queue.clear(); again.clear(); fast = false; gap = SLOW; fails = 0; file = null }
 
     private fun can() = app.library?.raw?.fromPlaylist == false
     /** a little while after StreamMe opens: the newest films first */
@@ -47,17 +48,22 @@ class Learner(private val app: AppModel) {
         queue.clear(); queue.addAll(l); run()
     }
     private fun run() { while (workers < (if (fast) 2 else 1) && queue.isNotEmpty()) { workers++; val mine = jobs; app.scope.launch(mine) { try { work() } finally { if (mine === jobs) workers-- } } } }
+    private val counted = app.ctx.getSharedPreferences("learner", Context.MODE_PRIVATE)
+    private fun day() = System.currentTimeMillis() / 86_400_000L
+    private fun today() = if (counted.getLong("day", 0) == day()) counted.getInt("n", 0) else 0
+    private fun count() { if (!fast) counted.edit().putInt("n", today() + 1).putLong("day", day()).apply() }
     private suspend fun work() {
         while (true) {
             while (app.watching || !app.visible || !app.online) delay(4000)
+            if (!fast && today() >= A_DAY) { delay(600_000); continue }   // enough for today, unless someone asks
             val c = queue.removeFirstOrNull() ?: break
             if (book.of(c) != null) continue
-            val t = System.nanoTime()
+            count(); val t = System.nanoTime()
             try {
                 book.learn(c, app.apiFor(c.item.id).movieInfo(c.item)); fails = 0
-                gap = if (System.nanoTime() - t > 4_000_000_000L) minOf(gap * 2, 8000) else maxOf(if (fast) 300 else 900, gap * 8 / 10)
+                gap = if (System.nanoTime() - t > 4_000_000_000L) minOf(gap * 2, 20_000) else maxOf(if (fast) 300 else SLOW, gap * 8 / 10)
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
-                fails++; gap = minOf(gap * 2, 15_000); if (again.add(c.key)) queue.addLast(c)
+                fails++; gap = minOf(gap * 2, 20_000); if (again.add(c.key)) queue.addLast(c)
                 if (fails >= 8) { queue.clear(); break }   // the provider isn't answering: leave it alone for now
             }
             if (++done % 25 == 0 || done == 6) learned++
@@ -66,6 +72,7 @@ class Learner(private val app: AppModel) {
         }
         learned++; save()
     }
+    private companion object { const val SLOW = 5000L; const val A_DAY = 700 }
     fun save() { val f = file ?: return; val b = book; if (b.version == saved) return; saved = b.version; app.later { b.save(f) } }
 }
 

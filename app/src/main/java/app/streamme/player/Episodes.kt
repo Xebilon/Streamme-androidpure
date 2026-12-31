@@ -29,6 +29,12 @@ object Episodes {
     private const val CHANNEL = "episodes"
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("episodes", Context.MODE_PRIVATE)
 
+    /** after signing out: no address, no password, no more checks */
+    fun forget(ctx: Context) {
+        (ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler)?.cancel(JOB_ID)
+        prefs(ctx).edit().clear().apply()
+    }
+
     /** {"api": ".../player_api.php?username=..&password=..", "items": [{"id","name","count"}]} */
     fun watch(ctx: Context, json: String) {
         val o = JSONObject(json)
