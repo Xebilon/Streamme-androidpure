@@ -24,4 +24,5 @@ StreamMe **1.1** is quicker, uses less of your provider, and fixes what a full t
 - Releases are signed with a new, secret key, so nobody else can make an update that Android takes for StreamMe (Android 9 and newer).
 
 ### Good to know
+- The first start after this update reads your library from the provider once more, like the first sign-in. After that it opens straight away again.
 - With VLC, subtitles in Chinese, Japanese or Korean need that language to be the device's language or your subtitle language in StreamMe.
