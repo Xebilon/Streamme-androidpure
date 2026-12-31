@@ -90,5 +90,72 @@
   "target": "android-tv",
   "profile": "tv_1080p",
   "tv": "1"
+ },
+ {
+  "run": "extra",
+  "part": "key",
+  "name": "key23",
+  "api": 23,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": "",
+  "arch": "x86"
+ },
+ {
+  "run": "extra",
+  "part": "key",
+  "name": "key26",
+  "api": 26,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": "",
+  "arch": "x86"
+ },
+ {
+  "run": "extra",
+  "part": "key",
+  "name": "key28",
+  "api": 28,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": "",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "run": "extra",
+  "part": "key",
+  "name": "key30",
+  "api": 30,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": ""
+ },
+ {
+  "run": "extra",
+  "part": "key",
+  "name": "key33",
+  "api": 33,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": ""
+ },
+ {
+  "run": "extra",
+  "part": "key",
+  "name": "key35",
+  "api": 35,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": "",
+  "vram": "4096M"
  }
 ]

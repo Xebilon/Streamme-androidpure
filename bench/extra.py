@@ -36,3 +36,8 @@ if P == 'sign':
     sh('settings put global animator_duration_scale 0'); one('just installed, nothing moving'); sh('settings put global animator_duration_scale 1')
     say(sh(f'cmd package compile -m speed -f {PKG}', 900).strip()); one('compiled'); one('compiled, again'); micro('compiled')
     sh('settings put global animator_duration_scale 0'); one('compiled, nothing moving')
+if P == 'key':
+    api = int(sh('getprop ro.build.version.sdk')); setup(); signin('small'); time.sleep(3); bench('state'); time.sleep(1); say('before', log.marks()[-1])
+    def put(f): r = run(['adb', 'install', '-r', '/tmp/app/' + f], 300); o = (r.stdout + r.stderr).strip()[-200:]; say('API', api, 'install', f, '->', o); return 'Success' in o
+    a = put('app-newkey.apk'); log.clear(); start(); r = log.wait('home-shown', 60); bench('state'); time.sleep(1); say('after the change of key', a, r, log.marks()[-1:]); b = put('app-release.apk'); say('RESULT key', api, 'new over old:', a, 'things kept:', bool(r), 'old over new refused:', not b)
+    stop(); sh(f'pm uninstall {PKG}'); say('RESULT key', api, 'fresh install:', put('app-newkey.apk')); start(); time.sleep(4); say('runs', bool(pid()), check_crash('key'))
