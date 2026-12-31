@@ -52,6 +52,9 @@ object Bench {
                     "closeall" -> { app.overlays.clear(); app.query = "" }
                     "feat" -> app.turn(x[1], x[2] == "1")
                     "notour" -> { app.store["tourDone"] = 1L; app.chooseCountries(null, true); app.overlays.clear() }
+                    "multi" -> app.library!!.channel(x[1])?.let { app.multiView(it) }
+                    "remind" -> app.streamme.player.Reminders.set(app.ctx, "{\"id\":\"test1\",\"at\":${System.currentTimeMillis() + 7_200_000},\"title\":\"T\",\"text\":\"t\",\"key\":\"live:1\"}")
+                    "pin" -> { if (!app.saved.hasPin) app.setPin("1234"); app.open(app.streamme.ui.Overlay.AskPin("Type the PIN") { mark("pin ok") }) }
                     "age" -> aged = x[1].toLong()
                     "ownguide" -> app.scope.launch { try { val d = app.ownGuides.update(listOf(x[1])); mark("ownguide matched=${d.map.size} in=${d.inGuide} programmes=${d.listed} failed=${d.failed.size}") } catch (e: Exception) { mark("ownguide error $e") } }
                     "second" -> app.scope.launch { mark("second " + (app.setSecond(x[1], x[2], x[3], "Other") ?: "ok")) }

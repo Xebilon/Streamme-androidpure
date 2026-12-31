@@ -3,7 +3,7 @@ import base64, gzip, hashlib, json, os, random, re, subprocess, sys, threading, 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 V = sys.argv[1]; PORT = int(sys.argv[2])
 SIZES = {'small': (500, 2000, 400), 'medium': (5000, 20000, 5000), 'large': (15000, 80000, 20000), 'dup': (300, 600, 100), 'nomovies': (300, 600, 100)}
-FLAG = {'down': 0, 'slow': 0, 'max': 2, 'movies500': 0}
+FLAG = {'down': 0, 'slow': 0, 'max': 2, 'movies500': 0, 'moviesback': 0}
 LOG = []; OPEN = {'n': 0, 'peak': 0}; lock = threading.Lock()
 W1 = 'Silent Golden Broken Hidden Last First Dark Bright Frozen Burning Lost Little Great Secret Wild Red Blue Black White Long'.split()
 W2 = 'River Mountain City Garden Night Summer Winter House Road Ocean Forest Island Kingdom Letter Promise Shadow Mirror Journey Station Bridge'.split()
@@ -108,7 +108,7 @@ class H(BaseHTTPRequestHandler):
             a = q.get('action', ''); host = base(self)
             if q.get('password') != 'pass': return self.out({'user_info': {'auth': 0}})
             if not a: return self.out({'user_info': {'username': user, 'password': 'pass', 'auth': 1, 'status': 'Active', 'exp_date': str(int(time.time()) + 200 * 86400), 'is_trial': '0', 'active_cons': str(OPEN['n']), 'max_connections': str(FLAG['max']), 'allowed_output_formats': ['m3u8', 'ts']}, 'server_info': {'url': host, 'port': str(PORT), 'https_port': '', 'server_protocol': 'http', 'timezone': 'UTC', 'timestamp_now': int(time.time()), 'time_now': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())}})
-            if a == 'get_vod_streams' and (user == 'nomovies' or FLAG['movies500']): return self.out('{}', code=500)
+            if a == 'get_vod_streams' and (user == 'nomovies' and not FLAG['moviesback'] or FLAG['movies500']): return self.out('{}', code=500)
             for k, x in (('live', 'get_live_streams'), ('vod', 'get_vod_streams'), ('series', 'get_series')):
                 if a == x: return self.out(lists(k, user, host))
                 if a == f'get_{k}_categories': return self.out(cats(k, user))

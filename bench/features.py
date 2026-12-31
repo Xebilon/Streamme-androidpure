@@ -127,7 +127,7 @@ def part_b():
         n = find('Slow Start'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(3); x = texts(); say('   ', x[:14]); r = tap('^Record'); time.sleep(12); shot('recording'); p = prefs('recordings'); say('   ', p[-500:]); f = sh('find /sdcard/Android/data/app.streamme /data/media/0/Android/data/app.streamme -name "*.ts" -size +100k 2>/dev/null'); home(); time.sleep(12); return 'recording' in p and '.ts' in f or p[-300:]
     @test('recording goes on after a restart of the device')
     def _(t):
-        adb('reboot'); time.sleep(20); adb('wait-for-device', t=200)
+        bench('remind'); time.sleep(3); adb('reboot'); time.sleep(20); adb('wait-for-device', t=200)
         for _ in range(100):
             if sh('getprop sys.boot_completed').strip() == '1': break
             time.sleep(3)
@@ -138,7 +138,7 @@ def part_b():
         sh('device_config put activity_manager data_sync_fgs_timeout_duration 20000'); start(); time.sleep(6); bench('closeall'); bench('page|LIVE'); time.sleep(3); n = find('Slow Start'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(3); tap('^Record'); time.sleep(6); say('   ', sh('dumpsys activity services app.streamme | grep -E "isForeground|foregroundServiceType" | head -3')); key(3); time.sleep(70); c = check_crash('recording too long'); say('   ', prefs('recordings')[-300:]); sh('device_config delete activity_manager data_sync_fgs_timeout_duration'); return not c
     @test('reminder is still there after a restart')
     def _(t):
-        a = sh('dumpsys alarm | grep -c "app.streamme.REMIND"').strip(); say('   reminder alarms now:', a); return True
+        a = sh('dumpsys alarm | grep -iE "streamme" | grep -vi record | head -6'); say('   alarms now:', a); return 'emind' in a or a
     @test('download a film')
     def _(t):
         start(); log.wait('home-shown', 40, t); time.sleep(4); bench('closeall'); bench('feat|downloads|1'); bench('open|movie:3'); time.sleep(3); r = tap('^Download'); time.sleep(14); p = prefs('downloads'); shot('download'); home(); say('   ', p[-420:]); return 'done' in p or p[-300:]
@@ -147,6 +147,9 @@ def part_b():
         bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(3); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); r = tap('^Multi-view'); time.sleep(4); a = sh('dumpsys activity activities | grep -c MultiView'); shot('multi'); say('   on screen:', texts()[:8])
         for i, w in enumerate((22, 20, 21)): key(w, wait=.6); key(23, wait=1.5); key(*([20] * (2 + i)), wait=.2); key(66, wait=3)
         time.sleep(4); shot('multi4', 640); mem('multi-view'); key(4); time.sleep(1); leave(); return int(a or 0) > 0
+    @test('multi-view tries another version of a dead channel')
+    def _(t):
+        ctl(clear=1); bench('multi|live:3'); time.sleep(12); n = [x[1] for x in ctl(n=60)['log'] if '/live/' in x[1]]; o = ctl()['open']; shot('multi-dead', 500); key(4); time.sleep(1); leave(); say('   ', n, o); return any('/4.' in x for x in n) or n
     @test('small window, another list of channels, then the channel list in the player')
     def _(t):
         for _ in range(2):
@@ -187,7 +190,9 @@ def part_c():
         sh(f'pm clear {PKG}'); r = signin('small'); bench('signout'); time.sleep(2); bench(f'signin|{HOST}|plist|pass'); time.sleep(8); bench('state'); time.sleep(1); say('   ', since(t)[-4:]); bench('notour'); bench('page|LIVE'); time.sleep(4); shot('playlist'); say('   ', texts()[:20]); play('live:index'); time.sleep(2); leave(); return bool(pid())
     @test('first load with one list missing')
     def _(t):
-        sh(f'pm clear {PKG}'); r = signin('nomovies'); bench('page|MOVIES'); time.sleep(3); x = texts(); shot('no-movies'); say('   ', x[:14]); return any(re.search('couldn|unavailable|try again', y, re.I) for y in x) or 'nothing says that the films are missing'
+        sh(f'pm clear {PKG}'); r = signin('nomovies'); bench('page|MOVIES'); time.sleep(3); x = texts(); shot('no-movies'); say('   ', x[:14]); ok = any(re.search('try again', y, re.I) for y in x)
+        if not ok: return 'nothing says that the films are missing'
+        ctl(moviesback=1); tap('^Try again'); r = log.wait('refreshed', 30, t); time.sleep(3); x = texts(); shot('movies-came'); ctl(moviesback=0); say('   ', r, x[:14]); return bool(r) and not any('Try again' in y for y in x) or x[:14]
     @test('refresh while signing out')
     def _(t):
         sh(f'pm clear {PKG}'); signin('small'); log.clear(); ctl(slow=1); bench('refresh'); time.sleep(1.5); ctl(slow=0); bench('signout'); time.sleep(.5); bench(f'signin|{HOST}|medium|pass'); log.wait('refreshed', 60); time.sleep(4); say('   ', when(t)); bench('state'); time.sleep(1); x = since(t)[-1]; say('   ', x); return '5000' in x or bool(re.search(r'lib=[34]\d\d\d/', x)) or 'shows the old account: ' + x
@@ -196,6 +201,16 @@ def part_c():
         sh(f'pm clear {PKG}'); signin('small'); time.sleep(5); ctl(down=1, clear=1); bench('age|99999999'); time.sleep(150); n = ctl(n=200)['log']; ctl(down=0); a = [x for x in n if 'action' not in x[1] and 'player_api' in x[1]]; say('   requests in 150 s:', len(n), 'sign-in checks:', len(a), [x[0] for x in a][:8]); return len(a) <= 2 or f'{len(a)} tries in 150 s'
     @test('looking up film details: how many requests')
     def _(t): sh(f'pm clear {PKG}'); signin('small'); time.sleep(25); ctl(clear=1); time.sleep(60); n = ctl(n=500)['log']; a = [x for x in n if 'get_vod_info' in x[1]]; say('   film lookups in 60 s:', len(a)); return True
+    @test('films that were missing come by themselves')
+    def _(t):
+        sh(f'pm clear {PKG}'); signin('nomovies'); ctl(moviesback=1); time.sleep(170); x = when(t); ctl(moviesback=0); bench('state'); time.sleep(1); y = since(t)[-1]; say('   ', x[-4:], y); return '/600/' in y or not re.search(r'lib=\d+/0/', y) or y
+    @test('five wrong PINs')
+    def _(t):
+        if TV: return True
+        bench('pin'); time.sleep(2)
+        for i in range(5):
+            for _ in range(4): tap('^5$', .25)
+        time.sleep(1); x = texts(); shot('pin'); bench('closeall'); say('   ', x[:6]); bench('pin'); time.sleep(1); [tap(f'^{d}$', .25) for d in '1234']; time.sleep(1); y = texts(); return any('Too many' in z for z in x) and not any('pin ok' in z for z in since(t)) and any('Too many' in z for z in y) or x[:8]
 def part_d():
     signin('small'); W, H = map(int, re.findall(r'\d+', sh('wm size').split(':')[-1])[:2])
     @test('every page of Settings opens')

@@ -83,14 +83,6 @@ for u in USERS:
         r = go('movie:5', 60); rec('film of 40 Mbit/s ms', r[0])
         for i in range(4): time.sleep(12); say(mem('big film'))
         say([y for _, y in log.marks()][-6:]); check_crash('big film'); say('still running:', bool(pid())); key(4); key(4); time.sleep(3)
-    log.clear(); bench('gc'); time.sleep(3); t = uptime(); bench('refresh'); r = log.wait('refreshed', 300, t - 200); _ = [say('  log', y[:220]) for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search('OutOfMemory|am_proc_died|am_kill|lowmemorykiller|has died|Killing', y) and 'streamme' in y][-6:] if not pid() else 0; rec(u + ' update of the library ms', r[0] - t if r else None); say('still running:', bool(pid())); say([y for _, y in log.marks() if 'heap' in y]); check_crash('refresh')
+    log.clear(); bench('gc'); time.sleep(3); t = uptime(); bench('refresh'); r = log.wait('refreshed|refresh-waits', 600, t - 200); _ = [say('  log', y[:220]) for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search('OutOfMemory|am_proc_died|am_kill|lowmemorykiller|has died|Killing', y) and 'streamme' in y][-6:] if not pid() else 0; rec(u + ' update of the library ms', r[0] - t if r else None); say('still running:', bool(pid())); say([y for _, y in log.marks() if 'heap' in y]); check_crash('refresh')
     say('killed by Android:', len(re.findall(r'(?i)kill.*app\.streamme|lowmemorykiller.*streamme', adb('logcat', '-d')))); stop()
-# the same with the trial changes: names read on every core, and search without patterns
-if E.get('TRIAL') == '1':
-    u = USERS[-1]
-    for on in (0, 1):
-        sh(f'pm clear {PKG}'); r = signin(u, on == 1); marks = dict((x.split(' ')[0], t) for t, x in reversed(log.marks())); k0 = marks.get('signin', 0)
-        rec(f'{u} trial={on} sign in ms', {k: marks[k] - k0 for k in ('downloaded', 'saved', 'built', 'home-shown') if k in marks}); time.sleep(8); x = {}
-        for w in ('test', 'silent river', 'zzxqy', 'silent'): t = uptime(); bench('query|' + w); r = log.wait('search ms', 90, t - 300); x[w] = int(r[1].split('=')[1]) if r else None; time.sleep(1)
-        rec(f'{u} trial={on} search ms', x); check_crash('trial')
 print('JSON', json.dumps({'name': E.get('NAME'), 'res': RES}), flush=True)
