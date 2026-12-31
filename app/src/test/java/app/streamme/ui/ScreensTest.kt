@@ -77,8 +77,8 @@ abstract class Screens {
     private fun remote(app: AppModel, a: ComponentActivity, shot: (String) -> Unit) {
         fun key(vararg codes: Int) { for (k in codes) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); settle(300, 6) } }
         val down = KeyEvent.KEYCODE_DPAD_DOWN; val up = KeyEvent.KEYCODE_DPAD_UP; val left = KeyEvent.KEYCODE_DPAD_LEFT; val right = KeyEvent.KEYCODE_DPAD_RIGHT; val ok = KeyEvent.KEYCODE_DPAD_CENTER
-        println("DBG go list"); app.go(Page.LIST); settle(500); println("DBG go home"); app.go(Page.HOME); settle(1500, 10); shot("20-remote-home")
-        key(down); shot("21-remote-down"); key(down, down); shot("22-remote-rows"); key(right, right, right); shot("23-remote-right"); key(left, left, left)
+        app.go(Page.LIST); settle(500); app.go(Page.HOME); settle(1500, 10); shot("20-remote-home")
+        key(down); shot("21-remote-down"); key(down, down); shot("22-remote-rows"); key(right, right, right); shot("23-remote-right"); key(left)
         PlaySession.payload = null; key(ok); assertTrue("OK plays the channel", PlaySession.payload.orEmpty().contains("live:2")); key(down); shot("23b-remote-poster")
         key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); assertEquals("OK opens the title", 1, app.overlays.size); app.overlays.clear(); settle(600, 10)
         key(left, left); shot("24-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); assertEquals("the side menu", Page.LIVE, app.page); shot("25-remote-live")

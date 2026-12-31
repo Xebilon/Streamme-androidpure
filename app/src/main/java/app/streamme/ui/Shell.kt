@@ -62,13 +62,13 @@ fun StreamMe(app: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
 @Composable
 private fun SignInCard(content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.fillMaxSize().drawBehind {
+    StartArea("signin") { Box(Modifier.fillMaxSize().drawBehind {
         drawRect(Brush.radialGradient(listOf(p.accent.copy(alpha = .16f), Color.Transparent), Offset(size.width * .05f, 0f), 1000.dp.toPx()))
         drawRect(Brush.radialGradient(listOf(Color(0xFF7C5CFF).copy(alpha = .14f), Color.Transparent), Offset(size.width, size.height), 900.dp.toPx()))
     }.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.widthIn(max = 430.dp).fillMaxWidth().background(p.surface.copy(alpha = .9f), shape).border(1.dp, p.line, shape).padding(horizontal = 28.dp, vertical = 26.dp), content = content)
-    }
+    } }
 }
 
 @Composable
@@ -138,9 +138,7 @@ private val RAIL = 84.dp
 @Composable
 private fun Main(app: AppModel) {
     val phone = LocalPhone.current; val p = LocalPalette.current; val keep = rememberSaveableStateHolder()
-    val content = remember { FocusRequester() }; var inContent by remember { mutableStateOf(false) }; val scrolled = remember { mutableStateOf(false) }
-    // a page with nothing to start on: the remote goes to whatever is there
-    if (app.tv) LaunchedEffect(app.page, app.query.isEmpty()) { val pressed = app.keys; repeat(40) { withFrameNanos { } }; println("DBG fallback in=$inContent"); if (!inContent && app.keys == pressed && app.overlays.isEmpty()) try { content.requestFocus() } catch (_: IllegalStateException) {} }
+    val scrolled = remember { mutableStateOf(false) }
     BackHandler(app.query.isNotEmpty() || app.page != Page.HOME) { if (app.query.isNotEmpty()) app.query = "" else app.page = Page.HOME }
     val pages = Page.entries.filter { it != Page.GUIDE || app.has("guide") && !app.fromFile }
     Box(Modifier.fillMaxSize().then(if (phone) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
@@ -148,7 +146,7 @@ private fun Main(app: AppModel) {
         Column(Modifier.fillMaxSize().padding(start = if (phone) 0.dp else RAIL)) {
             Box(Modifier.weight(1f)) {
                 val what = if (app.query.isNotEmpty()) "search" else app.page.name
-                Box(Modifier.fillMaxSize().onFocusChanged { println("DBG content ${it.hasFocus}"); inContent = it.hasFocus }.focusRequester(content).focusGroup()) { keep.SaveableStateProvider(what) {
+                StartArea(what, Modifier.fillMaxSize()) { keep.SaveableStateProvider(what) {
                     val under = Modifier.statusBarsPadding().padding(top = top)
                     if (app.library == null) Waiting(under)
                     else if (app.query.isNotEmpty()) SearchPage(app, under)

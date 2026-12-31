@@ -11,6 +11,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -105,18 +106,33 @@ fun Modifier.press(round: Dp = 10.dp, enabled: Boolean = true, grow: Boolean = f
         .combinedClickable(source, LocalIndication.current, enabled, role = Role.Button, onLongClick = onLong, onClick = onClick)
 }
 
-/** On a TV, the remote starts here when this appears. */
+/** Where the remote starts on a page or in a window. */
+class Start { var at by mutableStateOf<FocusRequester?>(null); var inside = false }
+private val LocalStart = staticCompositionLocalOf<Start?> { null }
+
+/** On a TV, the remote starts here when the page or window opens. */
 fun Modifier.startHere(on: Boolean = true): Modifier = composed {
-    if (!on || !LocalTv.current) return@composed this
-    val f = remember { FocusRequester() }; val mode = LocalInputModeManager.current; var has by remember { mutableStateOf(false) }
-    // (a box can start in touch mode, where nothing takes the focus until a button is pressed)
-    val app = LocalApp.current
-    LaunchedEffect(Unit) {
-        // (the page before this one takes the focus with it when it goes, so look again for a moment, until a button is pressed)
-        val pressed = app.keys; var frames = 0
-        while (frames++ < 30 && app.keys == pressed) { if (!has) { mode.requestInputMode(InputMode.Keyboard); try { val r = f.requestFocus(); println("DBG ask $frames $r") } catch (e: IllegalStateException) { println("DBG ask $frames ${e.message?.take(40)}") } }; withFrameNanos { } }
+    val start = LocalStart.current
+    if (!on || !LocalTv.current || start == null) return@composed this
+    val f = remember { FocusRequester() }
+    DisposableEffect(f) { start.at = f; onDispose { if (start.at === f) start.at = null } }
+    this.focusRequester(f)
+}
+
+/**
+ * A page or window that looks after where the remote starts. The page before it takes the focus along when it goes, and a
+ * box can start in touch mode, where nothing gets it: so this keeps at it for a moment, until a button is pressed.
+ */
+@Composable
+fun StartArea(key: Any, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val app = LocalApp.current; val start = remember { Start() }; val all = remember { FocusRequester() }; val mode = LocalInputModeManager.current; val pressed = remember(key) { app.keys }
+    if (LocalTv.current) LaunchedEffect(key, start.at) {
+        fun ask(f: FocusRequester?) { mode.requestInputMode(InputMode.Keyboard); try { f?.requestFocus() } catch (_: IllegalStateException) {} }
+        if (app.keys == pressed) ask(start.at)
+        repeat(45) { if (app.keys != pressed) return@LaunchedEffect; if (!start.inside) ask(start.at); withFrameNanos { } }
+        if (!start.inside) ask(all)   // nothing to start on: whatever is there
     }
-    this.focusRequester(f).onFocusChanged { println("DBG start has=${it.hasFocus} page=${app.page}"); has = it.hasFocus }
+    CompositionLocalProvider(LocalStart provides start) { Box(modifier.onPreviewKeyEvent { app.keys++; false }.onFocusChanged { start.inside = it.hasFocus }.focusRequester(all).focusGroup(), content = content) }
 }
 
 /* ---------- buttons ---------- */
@@ -225,7 +241,7 @@ fun Typing(title: String, start: String, password: Boolean = false, type: Keyboa
 @Composable
 fun Window(onClose: () -> Unit, content: @Composable () -> Unit) {
     val app = LocalApp.current; val phone = LocalPhone.current
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { AppTheme(app, phone, content) }
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { AppTheme(app, phone) { StartArea(Unit, Modifier.fillMaxSize()) { content() } } }
 }
 
 @Composable
