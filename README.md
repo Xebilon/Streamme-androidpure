@@ -340,9 +340,7 @@ None known right now. This version is a complete rewrite, and hasn't been tried 
 
 These are new, or depend on your device or provider, and haven't been tried on enough real devices yet, so they may have bugs. They have a **Beta** tag in **Settings → Features**, where each one can be turned off, and the rest of StreamMe keeps working. *Turn off all beta features* at the top of that page turns them all off at once.
 
-Confirmed on real devices, and no longer beta: **sound with the screen off**, **downloads**, **TV programmes in search**, **voice search**, since 2.3 **switch version by itself**, **themes**, **set up a TV from a phone**, **match the frame rate** and **Dolby and DTS passthrough**, and since 3.0 **skip intro and recap**, **pause live TV**, **start over and replay**, **even sound between channels** and **night mode for sound**.
-
-New in 3.0, still beta:
+These were confirmed on real devices in the older app: **sound with the screen off**, **downloads**, **TV programmes in search**, **voice search**, **switch version by itself**, **themes**, **set up a TV from a phone**, **match the frame rate**, **Dolby and DTS passthrough**, **skip intro and recap**, **pause live TV**, **start over and replay**, **even sound between channels** and **night mode for sound**. Everything else on this list is beta:
 
 | Feature | Where it may go wrong | If it does |
 |---|---|---|
@@ -353,31 +351,21 @@ New in 3.0, still beta:
 | **Recordings** | Needs the box to be on at the time (it can be in standby). With an account that allows one stream, watching something else while a channel without catch-up records can stop the recording. Not yet tried on a real TV box. | Remove the recording; turn the feature off. |
 | **Multi-view** | Each picture is a stream: the account's limit counts, and some TV boxes can't decode four videos at once (that picture says it won't play). | Use fewer pictures, or turn it off. |
 | **Several guide addresses** | A guide that can't be read is skipped (the setup says which). | Remove that address. |
-
-New in 2.2, still beta:
-
-| Feature | Where it may go wrong | If it does |
-|---|---|---|
 | **Play on your TV** | StreamMe has to be open on the TV box, and the phone and TV on the same home network; some routers keep devices apart (guest networks, "AP isolation"). If StreamMe is in the background, newer Android versions may not let it come to the front by itself. | Open StreamMe on the TV, or turn the feature off. |
 | **Continue watching on the TV home screen** | Google TV decides which apps' rows it shows, and may not show apps from outside the Play Store. | Turn it off; StreamMe's own Continue watching row is unaffected. |
 | **Advanced filters** | Each film's own genres are looked up from its details in the background, the films on the page you're on first. Until a film's are known, a genre filter leaves it out (the panel says how many are known so far). | Turn off *Advanced filters*. |
 | **Ask StreamMe** | It understands set words and phrases in English, not everything; it says when it doesn't. People, length and story words only work for films whose details StreamMe has looked up so far. | Turn off *Ask StreamMe*. |
-
-Older, still beta:
-
-| Feature | Where it may go wrong | If it does |
-|---|---|---|
 | **Cast to a Chromecast** | Not yet tried with a real Chromecast. Some files can't be cast (a Chromecast doesn't play AVI, and most can't play MKV), and StreamMe says so. | Turn off *Cast to a Chromecast* to hide the button. |
 | **Remember the picture per title** | Keeps Fit, Zoom, Stretch, 16:9 or 4:3 for each channel, film and series. | Pick *Fit* again in the player, or turn off *Remember the picture per title*. |
 | **Offline notice** | It could show by mistake on some networks, such as wired TV boxes or hotel Wi-Fi. | Turn off *Offline notice*. |
 | **Programme reminders** and **New-episode alerts** | Battery saving on some phones (Samsung, Xiaomi, Huawei and others) can delay or block the notifications. | Let StreamMe run without battery limits in Android's settings (Apps → StreamMe → Battery), or turn the feature off. |
 | **Sound and subtitle sync** | It works a little differently in the two playback engines. | Set it back to 0, or switch the player engine in the player's options. |
-| **Switch to the programme when it starts** (new in 2.1) | Counts down 10 seconds when a programme with a reminder starts, while StreamMe is open. | Press *Stay here*, or turn the feature off. |
-| **Your own guide (XMLTV)** (new in 2.1, off unless you turn it on) | Matching your channels to a guide by name can pick the wrong channel, and a very big guide takes a while on a TV box. | Fix a match from the channel's menu (*Guide*), or turn it off. |
-| **Choose what kids profiles show** (new in 2.1) | You pick the categories; providers with many similar categories need some ticking. | Turn it off, and StreamMe picks children's categories by itself again. |
-| **Dim the screen on menus** (new in 2.1, TV boxes) | Android TV boxes usually have their own screensaver too. | Turn it off. |
-| **Start with the TV box** (new in 2.1, off unless you turn it on) | Android 10 and newer need *Display over other apps*, which some boxes (many Google TV devices) don't let you turn on. StreamMe says so. | Turn it off. |
-| **Home-screen widget** (new in 2.1, phones and tablets) | Home-screen apps show widgets a little differently; it updates when you leave StreamMe. | Remove it from the home screen, or turn off *Home-screen widget*. |
+| **Switch to the programme when it starts** | Counts down 10 seconds when a programme with a reminder starts, while StreamMe is open. | Press *Stay here*, or turn the feature off. |
+| **Your own guide (XMLTV)** (off unless you turn it on) | Matching your channels to a guide by name can pick the wrong channel, and a very big guide takes a while on a TV box. | Fix a match from the channel's menu (*Guide*), or turn it off. |
+| **Choose what kids profiles show** | You pick the categories; providers with many similar categories need some ticking. | Turn it off, and StreamMe picks children's categories by itself again. |
+| **Dim the screen on menus** (TV boxes) | Android TV boxes usually have their own screensaver too. | Turn it off. |
+| **Start with the TV box** (off unless you turn it on) | Android 10 and newer need *Display over other apps*, which some boxes (many Google TV devices) don't let you turn on. StreamMe says so. | Turn it off. |
+| **Home-screen widget** (phones and tablets) | Home-screen apps show widgets a little differently; it updates when you leave StreamMe. | Remove it from the home screen, or turn off *Home-screen widget*. |
 
 ## Troubleshooting
 
@@ -467,7 +455,7 @@ Open Settings → App → *Copy diagnostics* and send the report along with a de
 
 ## Versions
 
-This app starts at version **4.0**: the older StreamMe, with a web page inside, went up to 3.0a. A new main version is **5.0**, smaller updates are **4.1**, **4.2** and so on, and bug fixes get a letter, like **4.0a**. Every build also has a build number that goes up by one; it's shown in brackets in Settings → App and in each release.
+The current version is **1.0**, the first of the native app. (The older StreamMe, with a web page inside, had its own version numbers, up to 3.0a.) A new main version is **2.0**, smaller updates are **1.1**, **1.2** and so on, and bug fixes get a letter, like **1.0a**. Every build also has a build number that goes up by one; it's shown in brackets in Settings → App and in each release.
 
 ## Terms of use and licence
 
@@ -510,7 +498,7 @@ gradle :app:assembleRelease        # Gradle 8.14
 
 Every push to `main` runs the tests, draws the main screens with a made-up provider, and builds a test APK (`check.yml`, under *Actions*). Nothing is published by itself.
 
-A **release** is made by hand: *Actions → Publish a release → Run workflow* (`build.yml`). It is named after `version.txt` (for example *StreamMe 4.0*, with `StreamMe-4.0.apk`), with the text from `RELEASE_NOTES.md` as its "What's new", and it stops if `version.txt` wasn't raised since the last release. Tags are `build-N`, and the build number is the Android version code, so each release installs over the previous one.
+A **release** is made by hand: *Actions → Publish a release → Run workflow* (`build.yml`). It is named after `version.txt` (for example *StreamMe 1.0*, with `StreamMe-1.0.apk`), with the text from `RELEASE_NOTES.md` as its "What's new", and it stops if `version.txt` wasn't raised since the last release. Tags are `build-N`, and the build number is the Android version code, so each release installs over the previous one.
 
 > [!NOTE]
 > The signing key is in the repository on purpose, so that every build, whoever builds it, can update an installed copy. It is only suitable for a sideloaded app. Use your own key if you publish a fork.

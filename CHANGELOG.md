@@ -2,11 +2,11 @@
 
 Every release is published under [Releases](https://github.com/Xebilon/Streamme-androidpure/releases) with its own "What's new" text, and the app shows that text before you install an update.
 
-From 2.0 on, releases have version numbers: a new main version is 2.0, 3.0…; smaller changes are 2.1, 2.2…; fixes get a letter, like 2.1a. Each release also keeps its build number. Build 16 was version 1.9.
+A new main version is 2.0, 3.0…; smaller changes are 1.1, 1.2…; fixes get a letter, like 1.0a. Each release also has a build number.
 
-## 4.0 · not released yet
+## 1.0 · 31 Dec 2026 · build 2
 
-StreamMe **4.0** is a native Android app: every screen is rewritten in Kotlin and Jetpack Compose, and the web page inside is gone. It looks like before, and has the same features.
+StreamMe **1.0** is the first version of the native Android app: every screen is rewritten in Kotlin and Jetpack Compose, with no web page inside. It looks like the older StreamMe and has the same features.
 
 ### Changed
 - **Native screens** for TV boxes, phones and tablets: sign-in, Home, Live TV, the TV Guide, films, series, details, search, Ask StreamMe, My List, profiles and Settings.
@@ -16,7 +16,14 @@ StreamMe **4.0** is a native Android app: every screen is rewritten in Kotlin an
 ### Removed
 - Sync with WebDAV, and everything for LG TVs and computers.
 
-Build numbers start over here. The versions below were released in the older app's repository.
+### Good to know
+- It is a complete rewrite and hasn't been tried on many real devices yet. If something is wrong, use **Settings → App → Report a problem**.
+
+---
+
+# The older StreamMe
+
+Version and build numbers start over with 1.0. The versions below are the older app's, with a web page inside, and were released in its own repository.
 
 ## 3.0a · 29 Dec 2026 · build 25
 
