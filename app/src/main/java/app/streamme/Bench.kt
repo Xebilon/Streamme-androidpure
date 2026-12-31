@@ -17,6 +17,7 @@ import android.view.FrameMetrics
 import app.streamme.core.Ask
 import app.streamme.core.Names
 import app.streamme.core.Profile
+import app.streamme.core.Trial
 import app.streamme.ui.Page
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
@@ -57,6 +58,8 @@ object Bench {
                     "backup" -> { val b = app.backup(); mark("backup size=${b.length} hasPassword=${"\"pass" in b} restored=${app.saved.restore(b)}") }
                     "ask" -> { val t = SystemClock.elapsedRealtime(); val a = Ask(app.catalog!!, { false }); val h = a.hear(x[1], null); val r = a.answer(h); mark("ask ms=${SystemClock.elapsedRealtime() - t} ${r.text}") }
                     "kids" -> { app.setPin("1234"); val k = Profile("kid1", "Kid", 3, true); app.save(app.profiles() + k); app.use(k); Handler(Looper.getMainLooper()).postDelayed({ val l = app.library!!; mark("kids channels=${l.channels.size} movies=${l.movies.size} adult=${(l.movies + l.series).count { Names.isAdultCategory(l.raw.categories[it.item.kind].orEmpty().firstOrNull { c -> c.id == it.item.cat }?.name ?: "") }}") }, 6000) }
+                    "trial" -> { Trial.on = x[1] == "1"; mark("trial ${x[1]}") }
+                    "playfew" -> { val l = app.library!!; l.channel(x[1])?.let { app.play(it, l.channels.filter { c -> !c.item.isHeading }.take(3)) } }
                     "gc" -> { Runtime.getRuntime().gc(); Handler(Looper.getMainLooper()).postDelayed({ heap("aftergc") }, 1500) }
                     "state" -> mark("state stage=${app.stage} page=${app.page} overlays=${app.overlays.map { it.javaClass.simpleName }} lib=${app.library?.let { "${it.channels.size}/${it.movies.size}/${it.series.size}" }} err=${app.signInError} updating=${app.updating}")
                 }

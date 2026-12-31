@@ -37,7 +37,8 @@ class Channel(
     val tidy: ChannelName = parsed ?: Names.channel(name)
     override val search: String = Text.norm(name)
     /** a heading between channels ("##### SPORT #####"), not a channel */
-    val isHeading: Boolean get() = Names.isHeading(name)
+    private val heading = Names.isHeading(name)
+    val isHeading: Boolean get() = if (Trial.on) heading else Names.isHeading(name)
 }
 
 /** A film or a series. */

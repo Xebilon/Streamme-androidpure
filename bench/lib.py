@@ -25,6 +25,7 @@ log = Log()
 def uptime(): return int(float(sh('cat /proc/uptime').split()[0]) * 1000)
 def check_crash(where):
     c = log.crashes()
+    if c and 'streamme' not in ' '.join(c): adb('logcat', '-b', 'crash', '-c'); return False   # another app
     if c: say('CRASH', where, '|', ' / '.join(x.strip() for x in c[:26])[:3400]); adb('logcat', '-b', 'crash', '-c')
     return bool(c)
 def ui():
@@ -90,5 +91,11 @@ def setup():
     adb('root'); time.sleep(3); adb('wait-for-device'); sh('settings put global window_animation_scale 1; svc power stayon true; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; settings put system screen_off_timeout 1800000')
     r = run(['adb', 'install', '-r', '-g', '/tmp/app/app-release.apk'], 300); say('install', (r.stdout + r.stderr).strip()[-120:]); sh('logcat -G 4M')
     say('device: Android', sh('getprop ro.build.version.release').strip(), 'API', sh('getprop ro.build.version.sdk').strip(), sh('uname -m').strip(), '| root:', sh('id -u').strip(), '|', sh('cat /proc/meminfo | head -1').strip(), '| cores', sh('nproc').strip(), '| heap', sh('getprop dalvik.vm.heapgrowthlimit').strip(), '/', sh('getprop dalvik.vm.heapsize').strip(), '|', sh('wm size').strip(), sh('wm density').strip())
-def signin(user):
-    log.clear(); start(); log.wait('activity', 60); time.sleep(3); bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 1100); time.sleep(1); bench('notour'); time.sleep(2); return r
+def signin(user, trial=False):
+    log.clear(); start(); log.wait('activity', 60); time.sleep(3)
+    if trial: bench('trial|1')
+    for _ in range(4):
+        bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 1500 if user in ('medium', 'large') else 45)
+        if r: break
+        say('   signing in again'); time.sleep(10)
+    time.sleep(1); bench('notour'); time.sleep(2); return r

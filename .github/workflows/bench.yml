@@ -66,6 +66,7 @@ jobs:
           SIZE: ${{ matrix.d.size }}
           DENSITY: ${{ matrix.d.density }}
           PART: ${{ matrix.d.part }}
+          TRIAL: ${{ matrix.d.trial }}
         with:
           api-level: ${{ matrix.d.api }}
           target: ${{ matrix.d.target || 'google_apis' }}

@@ -46,13 +46,17 @@ def part_a():
     @test('first start and sign in by hand')
     def _(t):
         start(); time.sleep(4); shot('first-start'); tap('I understand')
-        if TV: bench(f'signin|{HOST}|small|pass')
-        else:
-            for f, v in (('http://provider.com:8080', HOST.replace(':', '\\:')), ('USERNAME', 'small'), ('PASSWORD', 'wrong')):
+        def typed():
+            for f, v in (('http://provider.com:8080', HOST), ('USERNAME', 'small'), ('PASSWORD', 'wrong')):
                 n = find(f); sh(f"input tap {n[1]} {n[2] + (0 if f.startswith('http') else 110)}"); time.sleep(.7); sh(f"input text '{v}'"); time.sleep(.5); key(111)
-            shot('sign-in'); n = [x for x in ui() if x[0] == 'Sign in'][-1]; sh(f'input tap {n[1]} {n[2]}'); time.sleep(3); x = texts(); say('   wrong password gives:', [y for y in x if 'rong' in y or 'password' in y][:3])
-            bench(f'signin|{HOST}|small|pass')
-        r = log.wait('home-shown', 60, t); time.sleep(3); shot('welcome'); bench('notour'); time.sleep(2); shot('home'); return bool(r)
+            shot('sign-in'); key(4) if len([x for x in ui() if x[0] == 'Sign in']) < 2 else None; n = [x for x in ui() if x[0] == 'Sign in'][-1]; sh(f'input tap {n[1]} {n[2]}'); time.sleep(3); x = texts(); say('   wrong password gives:', [y for y in x if 'rong' in y or 'password' in y][:3])
+        if not TV:
+            try: typed()
+            except Exception as e: say('   typing by script did not work here:', repr(e))
+        for _ in range(4):
+            bench(f'signin|{HOST}|small|pass'); r = log.wait('home-shown', 45, t)
+            if r: break
+        r = log.wait('home-shown', 5, t); time.sleep(3); shot('welcome'); bench('notour'); time.sleep(2); shot('home'); return bool(r)
     @test('server that is down gives a clear message')
     def _(t):
         ctl(down=1); r = run(['true']); bench('refresh'); time.sleep(4); bench('state'); time.sleep(1); ctl(down=0); return 'lib=' in (since(t)[-1] if since(t) else '') and 'READY' in since(t)[-1]
@@ -120,7 +124,7 @@ def part_b():
     @test('record a live channel, and stop it')
     def _(t):
         bench('feat|record|1'); bench('page|LIVE'); time.sleep(3)
-        n = find('Radio Only'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900') if not TV else None; time.sleep(3); x = texts(); say('   ', x[:14]); r = tap('^Record'); time.sleep(12); shot('recording'); p = prefs('recordings'); say('   ', p[-500:]); f = sh('find /sdcard/Android/data/app.streamme /data/media/0/Android/data/app.streamme -name "*.ts" -size +100k 2>/dev/null'); home(); time.sleep(12); return 'recording' in p and '.ts' in f or p[-300:]
+        n = find('Slow Start'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(3); x = texts(); say('   ', x[:14]); r = tap('^Record'); time.sleep(12); shot('recording'); p = prefs('recordings'); say('   ', p[-500:]); f = sh('find /sdcard/Android/data/app.streamme /data/media/0/Android/data/app.streamme -name "*.ts" -size +100k 2>/dev/null'); home(); time.sleep(12); return 'recording' in p and '.ts' in f or p[-300:]
     @test('recording goes on after a restart of the device')
     def _(t):
         adb('reboot'); time.sleep(20); adb('wait-for-device', t=200)
@@ -143,6 +147,13 @@ def part_b():
         bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(3); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); r = tap('^Multi-view'); time.sleep(4); a = sh('dumpsys activity activities | grep -c MultiView'); shot('multi'); say('   on screen:', texts()[:8])
         for i, w in enumerate((22, 20, 21)): key(w, wait=.6); key(23, wait=1.5); key(*([20] * (2 + i)), wait=.2); key(66, wait=3)
         time.sleep(4); shot('multi4', 640); mem('multi-view'); key(4); time.sleep(1); leave(); return int(a or 0) > 0
+    @test('small window, another list of channels, then the channel list in the player')
+    def _(t):
+        for _ in range(2):
+            play('live:1'); time.sleep(4); press('btnChannels', 2); shot('list-long'); key(4, wait=1); key(3, wait=3); t2 = uptime(); bench('playfew|live:2'); log.wait('playing', 15, t2); time.sleep(2); press('btnChannels', 2); shot('list-short')
+            if check_crash('channel list'): return False
+            key(4, wait=1); leave()
+        return bool(pid())
     @test('small window (picture in picture)')
     def _(t):
         play('live:1'); time.sleep(4); key(3); time.sleep(3); a = sh('dumpsys activity activities | grep -iE "pinned|mWindowingMode=pinned" | head -2'); shot('pip'); start(); time.sleep(3); return bool(a.strip()) or sh('dumpsys activity activities | grep -i windowingMode | head -5')

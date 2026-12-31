@@ -22,17 +22,17 @@ object Text {
         return MARKS.replace(Normalizer.normalize(low, Normalizer.Form.NFD), "")
     }
 
-    fun letters(s: String): Int = NOT_LN.replace(s, "").length
-    fun compact(s: String): String = NOT_LN_RUN.replace(s, "")
-    fun words(s: String): List<String> = norm(s).split(NOT_LN_RUN).filter { it.isNotEmpty() }
-    fun squeeze(s: String): String = SPACES.replace(s, " ")
+    fun letters(s: String): Int = if (Trial.on) Trial.letters(s) else NOT_LN.replace(s, "").length
+    fun compact(s: String): String = if (Trial.on) Trial.compact(s) else NOT_LN_RUN.replace(s, "")
+    fun words(s: String): List<String> = if (Trial.on) Trial.spaced(norm(s)).split(' ').filter { it.isNotEmpty() } else norm(s).split(NOT_LN_RUN).filter { it.isNotEmpty() }
+    fun squeeze(s: String): String = if (Trial.on) Trial.squeeze(s) else SPACES.replace(s, " ")
 
     // the same names come back again and again: remember the work
     private val keys = ConcurrentHashMap<String, String>()
     fun titleKey(t: String): String {
         keys[t]?.let { return it }
         if (keys.size > 100_000) keys.clear()
-        return NOT_LN_RUN.replace(norm(t), " ").trim().also { keys[t] = it }
+        return (if (Trial.on) Trial.spaced(norm(t)) else NOT_LN_RUN.replace(norm(t), " ")).trim().also { keys[t] = it }
     }
 
     /** "alien 6 covenant" -> "alien covenant" */

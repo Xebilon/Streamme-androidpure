@@ -1,4 +1,112 @@
-[{"name":"perf35","api":35,"run":"perf","vram":"4096M"},
- {"name":"phone35-b","api":35,"run":"features","part":"b","vram":"4096M"},
- {"name":"phone35-d","api":35,"run":"features","part":"d","vram":"4096M"},
- {"name":"phone30-b","api":30,"run":"features","part":"b"}]
+[
+ {
+  "name": "phone35-b",
+  "api": 35,
+  "run": "features",
+  "part": "b",
+  "vram": "4096M"
+ },
+ {
+  "name": "phone30-b",
+  "api": 30,
+  "run": "features",
+  "part": "b"
+ },
+ {
+  "name": "phone36-a",
+  "api": 36,
+  "run": "features",
+  "part": "a",
+  "vram": "4096M"
+ },
+ {
+  "name": "tv28-a",
+  "api": 28,
+  "run": "features",
+  "part": "a",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "name": "phone35-c",
+  "api": 35,
+  "run": "features",
+  "part": "c",
+  "vram": "4096M"
+ },
+ {
+  "name": "phone33-d",
+  "api": 33,
+  "run": "features",
+  "part": "d",
+  "vram": "4096M"
+ },
+ {
+  "name": "box-1gb-small",
+  "api": 28,
+  "run": "bench",
+  "core": 4700,
+  "ram": 1000,
+  "heap": "64m/256m",
+  "users": "small",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "name": "box-1gb-medium",
+  "api": 28,
+  "run": "bench",
+  "core": 4700,
+  "ram": 1000,
+  "heap": "64m/256m",
+  "users": "medium",
+  "trial": "1",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "name": "box-1gb-large",
+  "api": 28,
+  "run": "bench",
+  "core": 4700,
+  "ram": 1000,
+  "heap": "64m/256m",
+  "users": "large",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "name": "box-2gb-large",
+  "api": 31,
+  "run": "bench",
+  "core": 7500,
+  "ram": 2000,
+  "heap": "192m/512m",
+  "users": "large",
+  "trial": "1",
+  "vram": "2560M",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "name": "phone-8gb-large",
+  "api": 35,
+  "run": "bench",
+  "core": 0,
+  "ram": 0,
+  "heap": "256m/512m",
+  "users": "large",
+  "trial": "1",
+  "vram": "8192M"
+ }
+]
