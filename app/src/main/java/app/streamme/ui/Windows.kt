@@ -99,7 +99,8 @@ fun CountryPicker(first: Boolean, close: () -> Unit) = Window(close) {
 @Composable
 fun PinWindow(why: String, check: Boolean, close: () -> Unit, done: (String) -> Unit) = Popup(close) {
     val app = LocalApp.current; val p = LocalPalette.current; var pin by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf("") }
-    fun type(d: String) { if (pin.length >= 4) return; wrong = ""; pin += d; if (pin.length == 4) { val wait = if (check) app.saved.pinWait() else 0; if (wait > 0) { pin = ""; wrong = "Too many tries. Wait ${if (wait > 90_000) "${(wait + 59_999) / 60_000} minutes" else "${(wait + 999) / 1000} seconds"}." } else if (check && !app.saved.tryPin(pin)) { pin = ""; wrong = "That PIN isn’t right. Try again." } else { val x = pin; close(); done(x) } } }
+    fun type(d: String) { if (pin.length >= 4) return; wrong = ""; pin += d; if (pin.length == 4) { fun wait() = app.saved.pinWait().let { w -> if (w == 0L) "" else "Too many tries. Wait ${if (w > 90_000) "${(w + 59_999) / 60_000} minutes" else "${(w + 999) / 1000} seconds"}." }
+        val held = if (check) wait() else ""; if (held.isNotEmpty()) { pin = ""; wrong = held } else if (check && !app.saved.tryPin(pin)) { pin = ""; wrong = wait().ifEmpty { "That PIN isn’t right. Try again." } } else { val x = pin; close(); done(x) } } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Label(why, size = 19.sp, weight = FontWeight.Bold, align = TextAlign.Center); Row(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) { repeat(4) { Box(Modifier.size(15.dp).background(if (it < pin.length) p.accent else p.surface2, CircleShape)) } }
         Label(wrong.ifEmpty { " " }, size = 13.sp, color = p.live)

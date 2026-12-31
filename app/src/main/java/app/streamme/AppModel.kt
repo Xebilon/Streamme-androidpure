@@ -59,7 +59,7 @@ class Tries(ctx: Context) {
     @SuppressLint("ApplySharedPref") fun start() { p.edit().putInt("fails", p.getInt("fails", 0) + 1).putLong("at", System.currentTimeMillis()).commit() }
     fun worked() { p.edit().putInt("fails", 0).putLong("at", System.currentTimeMillis()).apply() }
     fun mayTry(): Boolean {
-        val wait = when (p.getInt("fails", 0)) { 0 -> 1L; 1 -> 2L; 2 -> 10L; 3 -> 60L; else -> 360L } * 60_000
+        val wait = when (p.getInt("fails", 0)) { 0 -> 1L; 1 -> 2L; 2 -> 10L; 3 -> 60L; else -> 180L } * 60_000
         return Math.abs(System.currentTimeMillis() - p.getLong("at", 0)) > wait
     }
 }
@@ -271,7 +271,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading = scope.launch {
             try {
                 val r = loader().load(api, second?.let { Api(http, it) })
-                info = r.info; saveInfo(); tries.worked(); nowMissing(r.missing)
+                info = r.info; saveInfo(); if (r.missing.isEmpty()) tries.worked(); nowMissing(r.missing)
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
@@ -344,7 +344,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
                 val u = withContext(Dispatchers.Default) { Loader({ System.currentTimeMillis() }, ::date).update(newApi(h), second?.let { Api(h, it) }, old, file) }
                 if (account != a || refreshing !== job) return@launch
                 u.second?.let { store["prov2max:${a.id}"] = it.maxConnections }
-                info = u.info; saveInfo(); tries.worked(); nowMissing(u.missing)
+                info = u.info; saveInfo(); if (u.missing.isEmpty()) tries.worked(); nowMissing(u.missing)
                 if (!roomForTwo(u.size)) { if (quiet && !waitsForLists(old)) newOneWaits = true else openAgain() }
                 else {
                     val raw = withContext(Dispatchers.IO) { Cache.load(file) } ?: throw java.io.IOException("Couldn't read the new library")
@@ -378,7 +378,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         touch(); refreshIfOld()
     }
     /** a new library if it's old: never while you watch, and not on mobile data with the data saver on */
-    private fun refreshIfOld() { if (isDue() && !watching && !saverOn() && online && tries.mayTry()) refresh(true) }
+    private fun refreshIfOld() { if (isDue() && !watching && (missing.isNotEmpty() || !saverOn()) && online && tries.mayTry()) refresh(true) }
     private fun isDue(): Boolean { val at = library?.raw?.savedAt ?: return false; return !newOneWaits && (missing.isNotEmpty() || System.currentTimeMillis() - at > refreshEvery()) }
 
     private suspend fun build(all: RawLibrary) {
