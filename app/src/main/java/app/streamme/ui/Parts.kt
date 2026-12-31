@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -54,6 +55,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -106,9 +108,10 @@ fun Modifier.press(round: Dp = 10.dp, enabled: Boolean = true, grow: Boolean = f
 /** On a TV, the remote starts here when this appears. */
 fun Modifier.startHere(on: Boolean = true): Modifier = composed {
     if (!on || !LocalTv.current) return@composed this
-    val f = remember { FocusRequester() }
-    LaunchedEffect(Unit) { repeat(6) { delay(60); try { f.requestFocus(); return@LaunchedEffect } catch (_: IllegalStateException) {} } }
-    this.focusRequester(f)
+    val f = remember { FocusRequester() }; val mode = LocalInputModeManager.current; var has by remember { mutableStateOf(false) }
+    // (a box can start in touch mode, where nothing takes the focus until a button is pressed)
+    LaunchedEffect(Unit) { repeat(12) { if (has) return@LaunchedEffect; mode.requestInputMode(InputMode.Keyboard); try { f.requestFocus() } catch (_: IllegalStateException) {}; delay(60) } }
+    this.focusRequester(f).onFocusChanged { if (it.hasFocus) has = true }
 }
 
 /* ---------- buttons ---------- */

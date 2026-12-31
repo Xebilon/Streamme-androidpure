@@ -146,7 +146,10 @@ fun GuidePage(app: AppModel, modifier: Modifier) {
                         Row(Modifier.width(name).fillMaxHeight().padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp).then(if (i == 0) Modifier.startHere() else Modifier).press(9.dp, onLong = { app.open(Overlay.ChannelMenu(c.key)) }) { app.play(c, list) }.padding(horizontal = 6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                             Label("${i + 1}", Modifier.widthIn(min = 20.dp), 11.5.sp, p.dim); Logo(c.item.logo, c.item.name, Modifier.size(38.dp, 29.dp)); Label(c.item.name, Modifier.weight(1f), 12.5.sp, weight = FontWeight.SemiBold, lines = 2); if (c.catchUp != null) Icon(Icons.arc, tint = p.accent, size = 12.dp, name = "Catch-up")
                         }
-                        val end = from + minutes * MIN; val shown = remember(day, from, end) { day.filter { it.end > from && it.start < end } }
+                        val end = from + minutes * MIN; val shown = remember(day, from, end) {
+                            // some guides list programmes on top of each other: the first one stays
+                            var until = 0L; day.filter { x -> (x.start >= until - MIN).also { if (it) until = maxOf(until, x.end) } }.filter { it.end > from && it.start < end }
+                        }
                         Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp).clipToBounds()) {
                             if (shown.isEmpty()) Box(Modifier.fillMaxSize().padding(horizontal = 3.dp).press(8.dp) { app.play(c, list) }.background(p.surface.copy(alpha = .5f)).padding(start = 10.dp), Alignment.CenterStart) { Label(if (day.isEmpty()) "No programme info · select to watch" else "Nothing listed at this time", size = 12.sp, color = p.dim, lines = 1) }
                             shown.forEachIndexed { k, x ->

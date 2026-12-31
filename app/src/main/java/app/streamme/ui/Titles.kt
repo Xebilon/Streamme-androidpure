@@ -128,7 +128,7 @@ fun Details(key: String, close: () -> Unit) = Window(close) {
         LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(bottom = 50.dp)) {
             item("hero") { Box(Modifier.fillMaxWidth().heightIn(min = if (phone) 380.dp else 350.dp)) {
                 val back = card.pick { it.backdrop }.ifEmpty { more?.backdrop.orEmpty() }.ifEmpty { sh?.backdrop.orEmpty() }
-                Box(Modifier.matchParentSize()) { if (back.isNotEmpty()) Picture(back, 1280, Modifier.fillMaxSize(), align = Alignment.TopCenter) else { val h = hueOf(card.name); Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.hsl(h, .45f, .18f), Color.hsl((h + 40) % 360, .4f, .06f))))) } }
+                Box(Modifier.matchParentSize()) { if (back.isNotEmpty()) Picture(back, 1280, Modifier.fillMaxSize(), align = Alignment.TopCenter) else { val h = hueOf(card.name); Box(Modifier.fillMaxSize().background(Brush.linearGradient(if (p.light) listOf(Color.hsl(h, .45f, .72f), Color.hsl((h + 40) % 360, .4f, .84f)) else listOf(Color.hsl(h, .45f, .18f), Color.hsl((h + 40) % 360, .4f, .06f))))) } }
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(.1f to Color.Transparent, .65f to p.bg.copy(alpha = .75f), 1f to p.bg)))
                 Row(Modifier.align(Alignment.BottomStart).statusBarsPadding().padding(start = side, end = side, top = 60.dp), Arrangement.spacedBy(20.dp), Alignment.Bottom) {
                     Box(Modifier.width(if (phone) 104.dp else 140.dp).aspectRatio(2 / 3f).clip(RoundedCornerShape(10.dp))) { Blank(card.name, Modifier.fillMaxSize()); Picture(card.pick { it.logo }, 342, Modifier.fillMaxSize()) }

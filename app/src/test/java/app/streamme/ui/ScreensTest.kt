@@ -43,7 +43,7 @@ abstract class Screens {
             val now = System.currentTimeMillis() / 1000; val g = listOf("Drama", "Comedy", "Thriller", "Crime")
             val a = url.substringAfter("action=", "").substringBefore('&')
             val epg = { n: Int, back: Int -> val id = url.substringAfter("stream_id=").takeWhile { it.isDigit() }.toIntOrNull() ?: 0; val t = listOf("Evening News", "Quiz Night", "Nature Hour", "Late Talk", "Cooking Show", "Football: Live", "Weather", "Documentary: Oceans"); val base = now / 1800 * 1800 - 1800L * (id % 2) - back * 3600L
-                if (id % 7 == 6) "[]" else list(n) { """{"title":"${java.util.Base64.getEncoder().encodeToString(t[(it + id) % 8].toByteArray())}","description":"","start_timestamp":${base + it * 3600},"stop_timestamp":${base + (it + 1) * 3600}}""" } }
+                if (id % 7 == 6) "[]" else list(n) { """{"title":"${java.util.Base64.getEncoder().encodeToString(t[((base / 3600 + it + id) % 8).toInt()].toByteArray())}","description":"","start_timestamp":${base + it * 3600},"stop_timestamp":${base + (it + 1) * 3600}}""" } }
             val s = when (a) {
                 "" -> """{"user_info":{"auth":1,"status":"Active","exp_date":"${now + 200 * 86400}","max_connections":"2"},"server_info":{"timestamp_now":$now}}"""
                 "get_live_categories" -> """[{"category_id":1,"category_name":"SE | News"},{"category_id":2,"category_name":"SE | Sport"},{"category_id":3,"category_name":"UK | Kids"}]"""
@@ -78,8 +78,8 @@ abstract class Screens {
         val down = KeyEvent.KEYCODE_DPAD_DOWN; val up = KeyEvent.KEYCODE_DPAD_UP; val left = KeyEvent.KEYCODE_DPAD_LEFT; val right = KeyEvent.KEYCODE_DPAD_RIGHT; val ok = KeyEvent.KEYCODE_DPAD_CENTER
         app.go(Page.LIST); settle(500); app.go(Page.HOME); settle(1500, 10); shot("20-remote-home")
         key(down); shot("21-remote-down"); key(down, down); shot("22-remote-rows"); key(right, right, right); shot("23-remote-right")
-        key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); app.overlays.clear(); settle(400)
-        key(left, left, left, left); shot("24-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); shot("25-remote-live")
+        key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); assertEquals("OK opens the title", 1, app.overlays.size); app.overlays.clear(); settle(400)
+        key(left, left, left, left); shot("24-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); assertEquals("the side menu", Page.LIVE, app.page); shot("25-remote-live")
         key(down, down); shot("26-remote-channel"); key(right); shot("27-remote-side"); key(left, up)
         app.go(Page.GUIDE); settle(2500, 40); key(right, down, right); shot("28-remote-guide"); key(right, right, right, right, right); shot("29-remote-guide-later")
         app.go(Page.MOVIES); settle(1500, 10); key(down, right, right, down); shot("30-remote-grid"); app.go(Page.HOME); settle(500)
@@ -89,6 +89,7 @@ abstract class Screens {
         val dir = File.createTempFile("app", "").apply { delete(); mkdirs() }
         val app = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv)
         app.store["feat"] = mapOf("updates" to false)
+        if (tv) androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent { StreamMe(app) }; app.start(); settle()
         val page = activity.window.decorView

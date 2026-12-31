@@ -208,7 +208,7 @@ object Guide {
     fun progress(p: Programme, at: Long): Float = ((at - p.start).toFloat() / (p.end - p.start)).coerceIn(0f, 1f)
 
     /** The short list and the full one together, each programme once. */
-    fun merge(a: List<Programme>, b: List<Programme>): List<Programme> = if (a.isEmpty()) b else if (b.isEmpty()) a else (a + b).distinctBy { it.start to it.title }.sortedBy { it.start }
+    fun merge(a: List<Programme>, b: List<Programme>): List<Programme> = if (a.isEmpty()) b else if (b.isEmpty()) a else (a + b).distinctBy { it.start }.sortedBy { it.start }
 
     /* ---------- watching back ---------- */
     private val RAW = Regex("^([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}):([0-9]{2})")

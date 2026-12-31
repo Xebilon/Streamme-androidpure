@@ -119,7 +119,7 @@ private fun Hero(app: AppModel, list: List<TitleCard>, modifier: Modifier) {
         Crossfade(Triple(card, wide, card.pick { it.logo }), animationSpec = tween(700), label = "hero") { (c, back, poster) ->
             Box(Modifier.fillMaxSize()) {
                 if (back.isNotEmpty()) Picture(back, 1280, Modifier.fillMaxSize(), align = Alignment.TopCenter)
-                else { val h = hueOf(c.name); Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.hsl(h, .45f, .16f), Color.hsl((h + 40) % 360, .4f, .05f)))))
+                else { val h = hueOf(c.name); Box(Modifier.fillMaxSize().background(Brush.linearGradient(if (p.light) listOf(Color.hsl(h, .45f, .72f), Color.hsl((h + 40) % 360, .4f, .84f)) else listOf(Color.hsl(h, .45f, .16f), Color.hsl((h + 40) % 360, .4f, .05f)))))
                     Picture(poster, 780, if (phone) Modifier.fillMaxSize() else Modifier.align(Alignment.CenterEnd).padding(end = 40.dp).fillMaxHeight().aspectRatio(2 / 3f), align = Alignment.TopCenter) }
             }
         }

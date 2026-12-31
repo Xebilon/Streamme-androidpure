@@ -77,9 +77,10 @@ private fun SignIn(app: AppModel) {
     val go = { app.signIn(server, user, pass, remember) }
     SignInCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SunLogo(92.dp); Spacer(Modifier.height(6.dp)); WordMark(36.sp); Muted("Your world. Your next obsession.", size = 15.sp)
+            if (app.tv) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { SunLogo(54.dp); WordMark(28.sp) }
+            else { SunLogo(92.dp); Spacer(Modifier.height(6.dp)); WordMark(36.sp); Muted("Your world. Your next obsession.", size = 15.sp) }
         }
-        Label("Sign in", Modifier.padding(top = 20.dp), 24.sp, weight = FontWeight.Bold)
+        Label("Sign in", Modifier.padding(top = if (app.tv) 8.dp else 20.dp), if (app.tv) 20.sp else 24.sp, weight = FontWeight.Bold)
         Muted("Use the details from your IPTV provider.", Modifier.padding(bottom = 16.dp))
         if (app.signInError.isNotEmpty()) Label(app.signInError, Modifier.fillMaxWidth().padding(bottom = 14.dp).background(p.live.copy(alpha = .1f), RoundedCornerShape(8.dp)).border(1.dp, p.live.copy(alpha = .35f), RoundedCornerShape(8.dp)).padding(12.dp), 14.sp, if (p.light) Color(0xFFA01624) else Color(0xFFFFC2C8))
         Field(server, { v ->
@@ -92,7 +93,7 @@ private fun SignIn(app: AppModel) {
         Row(Modifier.padding(vertical = 10.dp).press { remember = !remember }.padding(vertical = 6.dp, horizontal = 4.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Tick(remember); Muted("Remember me on this device") }
         Btn("Sign in", Modifier.fillMaxWidth(), look = Look.PRIMARY, onClick = go)
         if (app.tv && app.has("tvSetup")) { Spacer(Modifier.height(10.dp)); Btn("Set up from your phone", Modifier.fillMaxWidth(), Icons.tv) { app.open(Overlay.SetupFromPhone) } }
-        Label("Tip: paste your full playlist link (the one with get.php?username=…) into Server and the rest fills in by itself.", Modifier.padding(top = 12.dp), 12.5.sp, p.dim)
+        if (!app.tv) Label("Tip: paste your full playlist link (the one with get.php?username=…) into Server and the rest fills in by itself.", Modifier.padding(top = 12.dp), 12.5.sp, p.dim)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
             Muted("Have a playlist file?"); Label("Open an M3U file", Modifier.press { try { file.launch("*/*") } catch (_: Exception) { app.toast("This device has no file picker.") } }.padding(8.dp), 14.sp, p.accent, FontWeight.SemiBold)
         }
