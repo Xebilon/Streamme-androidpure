@@ -785,7 +785,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         exoView.isVisible = want == "exo"
         vlcView.isVisible = want == "vlc"
         val pass = feat("passthrough", false)
-        engine = if (want == "vlc") VlcEngine(this, vlcView, this, subScale, subBg, pass, snd) else ExoEngine(this, exoView, this, userAgent, subScale, subBg, pass, snd)
+        engine = if (want == "vlc") VlcEngine(this, vlcView, this, subScale, subBg, pass, snd, arrayOf(subPref(), webSubLang)) else ExoEngine(this, exoView, this, userAgent, subScale, subBg, pass, snd)
         enginePass = pass; engineSound = snd
         engine?.setSync(syncA, syncS)
     }
