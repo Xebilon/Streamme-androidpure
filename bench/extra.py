@@ -20,3 +20,8 @@ if P == 'low':
         l = [y for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search(r'lowmemory|lmkd|OutOfMemory|am_kill|am_proc_died|am_anr|ANR in|Killing|has died|Clamp|WaitForGcToComplete|Alloc|heap', y) and ('streamme' in y or 'lowmem' in y or 'OutOf' in y or p in y)]; say(len(l), '\n'.join(l[-14:])[:3500])
         say(sh('cat /proc/meminfo | head -5').replace('\n', ' ')); say([y for _, y in log.marks() if 'heap' in y][-3:])
         if pid() != p: start(); log.wait('home-shown', 200, uptime() - 500); time.sleep(20)
+if P == 'multi':
+    setup(); signin('small'); TV = E.get('TV') == '1'; bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(4); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); tap('^Multi-view'); time.sleep(4)
+    key(22, wait=1)
+    for i, w in enumerate((22, 20, 21) if TV else (22,)): key(w, wait=1); key(66, wait=2); shot(f'pick{i}'); key(*([20] * (2 if i < 1 else 6 + i)), wait=.2); key(66, wait=5)
+    time.sleep(6); shot('multi', 700); mem('multi-view'); say('streams open at the provider', ctl()['open']); say(sh(f'dumpsys media.player | grep -c -i "video/avc"').strip()); say('crash', check_crash('multi')); key(4); time.sleep(2); say('streams after closing', ctl()['open'])

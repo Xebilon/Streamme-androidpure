@@ -1,64 +1,19 @@
 [
  {
-  "name": "net-fast",
+  "name": "multi-tv",
+  "api": 28,
+  "run": "extra",
+  "part": "multi",
+  "arch": "x86",
+  "target": "android-tv",
+  "profile": "tv_1080p",
+  "tv": "1"
+ },
+ {
+  "name": "multi-35",
   "api": 35,
   "run": "extra",
-  "part": "net",
+  "part": "multi",
   "vram": "4096M"
- },
- {
-  "name": "tv-2gb-small",
-  "users": "small",
-  "arch": "x86",
-  "target": "android-tv",
-  "profile": "tv_1080p",
-  "tv": "1",
-  "api": 28,
-  "run": "bench",
-  "core": 7500,
-  "ram": 2000,
-  "heap": "192m/512m"
- },
- {
-  "name": "tv-2gb-medium",
-  "users": "medium",
-  "trial": "1",
-  "arch": "x86",
-  "target": "android-tv",
-  "profile": "tv_1080p",
-  "tv": "1",
-  "api": 28,
-  "run": "bench",
-  "core": 7500,
-  "ram": 2000,
-  "heap": "192m/512m"
- },
- {
-  "name": "tv-2gb-large",
-  "users": "large",
-  "trial": "1",
-  "arch": "x86",
-  "target": "android-tv",
-  "profile": "tv_1080p",
-  "tv": "1",
-  "api": 28,
-  "run": "bench",
-  "core": 7500,
-  "ram": 2000,
-  "heap": "192m/512m"
- },
- {
-  "arch": "x86",
-  "target": "android-tv",
-  "profile": "tv_1080p",
-  "tv": "1",
-  "api": 28,
-  "run": "bench",
-  "core": 4700,
-  "ram": 1000,
-  "heap": "64m/256m",
-  "name": "tv-1gb-large-trial",
-  "users": "large",
-  "trial": "1"
  }
 ]
