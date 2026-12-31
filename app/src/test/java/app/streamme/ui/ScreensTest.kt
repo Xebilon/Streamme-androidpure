@@ -109,12 +109,13 @@ abstract class Screens {
         shot("02-home")
         app.go(Page.LIVE); settle(3000, 40); shot("03-live"); app.go(Page.GUIDE); settle(3000, 40); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")
         app.query = "shadow"; until("search") { true }; shot("07-search"); app.query = ""; app.go(Page.HOME); settle(300)
+        if (tv) { println("DBG before the windows: windowFocus=${page.hasWindowFocus()} touch=${page.isInTouchMode} focus=${activity.currentFocus}"); remote(app, activity, ::shot) }
         over("08-movie", Overlay.Details(app.library!!.movies[3].key)); over("09-series", Overlay.Details("series:4")); over("10-versions", Overlay.Versions(app.library!!.movies[3].key))
         over("11-settings", Overlay.Settings); over("12-menu", Overlay.Menu); over("13-categories", Overlay.Categories("movie", Kind.MOVIE)); over("14-pin", Overlay.NewPin()); over("15-channel", Overlay.ChannelMenu("live:1")); over("16-homerows", Overlay.HomeRows)
         // starting again opens the saved library straight away
         val again = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv); settle(300); again.start(); until("the saved library") { again.stage == Stage.READY }; assertTrue(again.mine.keys.contains("movie:5"))
         for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
-        if (tv) remote(app, activity, ::shot)
+        if (tv) { println("DBG after the windows: windowFocus=${page.hasWindowFocus()} touch=${page.isInTouchMode} focus=${activity.currentFocus}"); app.go(Page.MOVIES); settle(1500, 10); shot("40-after-movies"); app.go(Page.HOME); settle(1500, 10); shot("41-after-home") }
         app.saveTheme("light", "blue"); shot("17-light")
     }
 }

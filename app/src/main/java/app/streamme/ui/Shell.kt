@@ -150,7 +150,7 @@ private fun Main(app: AppModel) {
         Column(Modifier.fillMaxSize().padding(start = if (phone) 0.dp else RAIL)) {
             Box(Modifier.weight(1f)) {
                 val what = if (app.query.isNotEmpty()) "search" else app.page.name
-                StartArea(what, Modifier.fillMaxSize()) { keep.SaveableStateProvider(what) {
+                key(what) { StartArea(what, Modifier.fillMaxSize()) { keep.SaveableStateProvider(what) {
                     val under = Modifier.statusBarsPadding().padding(top = top)
                     if (app.library == null) Waiting(under)
                     else if (app.query.isNotEmpty()) SearchPage(app, under)
@@ -162,7 +162,7 @@ private fun Main(app: AppModel) {
                         Page.SERIES -> Browse(app, Kind.SERIES, under)
                         Page.LIST -> MyList(app, under)
                     }
-                } }
+                } } }
                 TopBar(app, Modifier.background(if (app.page == Page.HOME && app.query.isEmpty() && !scrolled.value) Brush.verticalGradient(listOf(p.bg.copy(alpha = .75f), Color.Transparent)) else Brush.verticalGradient(listOf(p.bg, p.bg))).statusBarsPadding().height(top))
             }
             if (!app.online && app.has("offline")) Row(Modifier.fillMaxWidth().background(p.surface2).padding(horizontal = 16.dp, vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
