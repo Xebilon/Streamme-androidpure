@@ -1,5 +1,7 @@
 package app.streamme.ui
 
+import app.streamme.Stage
+import app.reelbox.Downloads
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -113,7 +115,7 @@ private fun SectionBody(id: String, close: () -> Unit) {
             if (!app.fromFile) { Heading("Refresh the library"); Muted("StreamMe downloads your provider’s list again this often, so new titles show up."); Pick("autoRefresh", "3", listOf("off" to "Off", "1" to "1 hour", "3" to "3 hours", "6" to "6 hours", "12" to "12 hours")); Btn("Refresh now", icon = Icons.refresh, small = true, enabled = !app.updating) { app.refresh(false) } }
             Heading("Mobile data"); Switches("dataSaver")
             Heading("Storage"); var look by remember { mutableIntStateOf(0) }
-            val sizes by produceState<List<Pair<String, String>>?>(null, look) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { listOfNotNull("Library" to Text.bytes(app.libraryBytes()), "Pictures" to Text.bytes(File(app.ctx.cacheDir, "pictures").walkBottomUp().filter { it.isFile }.sumOf { it.length() }), if (app.tv) null else "Downloads" to Text.bytes(app.reelbox.Downloads.usedBytes(app.ctx)), "Free on this device" to Text.bytes(app.reelbox.Downloads.freeBytes(app.ctx))) } }
+            val sizes by produceState<List<Pair<String, String>>?>(null, look) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { listOfNotNull("Library" to Text.bytes(app.libraryBytes()), "Pictures" to Text.bytes(File(app.ctx.cacheDir, "pictures").walkBottomUp().filter { it.isFile }.sumOf { it.length() }), if (app.tv) null else "Downloads" to Text.bytes(Downloads.usedBytes(app.ctx)), "Free on this device" to Text.bytes(Downloads.freeBytes(app.ctx))) } }
             for ((a, b) in sizes.orEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) { Muted(a, Modifier.weight(1f)); Label(b, size = 14.sp, weight = FontWeight.SemiBold) }
             Btn("Clear pictures", small = true) { app.clearPictures(); look++ }
         }
@@ -152,7 +154,7 @@ private fun AppSection(app: AppModel, p: Palette, close: () -> Unit) {
     Heading("Help"); Muted("If something doesn’t work, copy a short report to send along. It has no passwords or account names.")
     Buttons { Btn("Copy diagnostics") { copy(app, Diag.report(app.ctx)) }; Btn("Report a problem") { copy(app, Diag.report(app.ctx)); link(app, "https://github.com/${Updates.REPO}/issues/new") } }
     Heading("About"); Muted("StreamMe is free, open-source software (GNU GPL 3.0). It’s a player only, and brings no content of its own."); Buttons { for ((t, k) in listOf("Terms of use" to "terms", "Privacy" to "privacy", "Licences" to "licences")) Btn(t, small = true) { app.open(Overlay.Reading(t, k)) } }
-    if (app.stage == app.streamme.Stage.READY) { Heading("Account"); Btn("Sign out", icon = Icons.logout) { close(); app.signOut() } }
+    if (app.stage == Stage.READY) { Heading("Account"); Btn("Sign out", icon = Icons.logout) { close(); app.signOut() } }
 }
 
 fun copy(app: AppModel, text: String) { (app.ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("StreamMe", text)); app.toast("Copied") }

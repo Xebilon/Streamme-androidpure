@@ -1,5 +1,6 @@
 package app.streamme
 
+import app.streamme.ui.Overlay
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -41,7 +42,7 @@ object Updates {
                 val l = read(AndroidHttp().get("https://api.github.com/repos/$REPO/releases?per_page=12") { JsonReader(it).value() })
                 newer = l.filter { it.build > BuildConfig.VERSION_CODE }
                 available = newer.firstOrNull { it.url.startsWith("https://github.com/$REPO/") }
-                if (available != null) app.open(app.streamme.ui.Overlay.Update) else if (asked) app.toast("You have the newest version")
+                if (available != null) app.open(Overlay.Update) else if (asked) app.toast("You have the newest version")
             } catch (e: CancellationException) { throw e } catch (_: Exception) { if (asked) app.toast("Couldn’t check for updates. Try again later.") }
         }
     }

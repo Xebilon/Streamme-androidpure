@@ -1,5 +1,6 @@
 package app.streamme.ui
 
+import app.reelbox.Recorder
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -77,7 +78,8 @@ fun CountryPicker(first: Boolean, close: () -> Unit) = Window(close) {
     val app = LocalApp.current; val p = LocalPalette.current; val counts = remember(app.library) { app.countryCounts() }; val total = counts.sumOf { it.channels }; var q by remember { mutableStateOf("") }
     val home = java.util.Locale.getDefault().country; val had = remember { app.chosenCountries() }
     var on by remember { mutableStateOf(had?.first ?: counts.map { it.code }.filter { it == home || (it == "NORDIC" && home in listOf("SE", "NO", "DK", "FI", "IS")) }.toSet()) }; var other by remember { mutableStateOf(had?.second ?: false) }
-    fun chosen(c: Countries.Count) = if (c.code == Countries.OTHER) other else c.code in on; val n = counts.filter(::chosen).sumOf { it.channels }
+    val chosen: (Countries.Count) -> Boolean = { c -> if (c.code == Countries.OTHER) other else (c.code in on) }
+    val n = counts.filter(chosen).sumOf { it.channels }
     Column(Modifier.fillMaxSize().background(p.bg).safeDrawingPadding().imePadding().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) { Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
         Label(if (first) "Which countries do you watch?" else "Channel countries", Modifier.padding(top = 18.dp), 24.sp, weight = FontWeight.Bold)
         Muted("You have %,d channels. Pick the countries you watch, and StreamMe hides the rest from Live TV, the guide and search. You can change this in Settings.".format(total), Modifier.padding(vertical = 8.dp)); Field(q, { q = it }, "Find a country", icon = Icons.search)
@@ -177,8 +179,8 @@ fun DownloadsWindow(close: () -> Unit) { val app = LocalApp.current; LaunchedEff
 fun RecordingsWindow(close: () -> Unit) { val app = LocalApp.current; val l by produceState(app.recordings(), app.changes) { while (true) { value = app.recordings(); delay(3000) } }
     FullList("Recordings", "To record, open a programme in the guide and choose Record.", close) { if (l.isEmpty()) item { NothingHere("Nothing recorded yet.", Icons.rec) }
         items(l.sortedByDescending { it.long("start") }, { it.str("id") }) { r -> val p = LocalPalette.current; val s = r.str("state"); val at = r.long("start")
-            Row(Modifier.fillMaxWidth().press(12.dp) { if (s == "done") app.playFile(r.str("title"), "${r.str("ch")} · ${app.day(at)} ${app.clock(at)}", "file://" + r.str("file"), "ts", null) else if (s == "recording") app.reelbox.Recorder.stop(app.ctx, r.str("id")) }.background(p.surface).padding(13.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Muted("${app.day(at)}\n${app.clock(at)}", Modifier.width(96.dp), 13.sp)
-                Column(Modifier.weight(1f)) { Label(r.str("title"), weight = FontWeight.SemiBold, lines = 1); Muted(r.str("ch") + " · " + when (s) { "scheduled" -> if (r.str("arc").isNotEmpty()) "Copied after it ends" else "Will record"; "recording" -> "Recording now. Press to stop"; "done" -> "Recorded" + if (r.long("size") > 0) " · ${Text.bytes(r.long("size"))}" else ""; "gone" -> "The file is gone (a USB drive taken out?)"; else -> "Didn’t record" }, size = 13.sp) }; if (s == "done") Icon(Icons.play, tint = p.accent) else if (s == "recording") Box(Modifier.size(11.dp).background(p.live, CircleShape)); IconBtn(Icons.trash, "Remove", tint = p.muted) { app.reelbox.Recorder.remove(app.ctx, r.str("id")) } } } } }
+            Row(Modifier.fillMaxWidth().press(12.dp) { if (s == "done") app.playFile(r.str("title"), "${r.str("ch")} · ${app.day(at)} ${app.clock(at)}", "file://" + r.str("file"), "ts", null) else if (s == "recording") Recorder.stop(app.ctx, r.str("id")) }.background(p.surface).padding(13.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Muted("${app.day(at)}\n${app.clock(at)}", Modifier.width(96.dp), 13.sp)
+                Column(Modifier.weight(1f)) { Label(r.str("title"), weight = FontWeight.SemiBold, lines = 1); Muted(r.str("ch") + " · " + when (s) { "scheduled" -> if (r.str("arc").isNotEmpty()) "Copied after it ends" else "Will record"; "recording" -> "Recording now. Press to stop"; "done" -> "Recorded" + if (r.long("size") > 0) " · ${Text.bytes(r.long("size"))}" else ""; "gone" -> "The file is gone (a USB drive taken out?)"; else -> "Didn’t record" }, size = 13.sp) }; if (s == "done") Icon(Icons.play, tint = p.accent) else if (s == "recording") Box(Modifier.size(11.dp).background(p.live, CircleShape)); IconBtn(Icons.trash, "Remove", tint = p.muted) { Recorder.remove(app.ctx, r.str("id")) } } } } }
 
 /* ---------- a new version ---------- */
 @Composable

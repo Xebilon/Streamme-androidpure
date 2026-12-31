@@ -1,5 +1,6 @@
 package app.streamme.ui
 
+import app.streamme.ChannelList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -202,9 +203,9 @@ fun ListPicker(key: String, close: () -> Unit) { val app = LocalApp.current; val
     Popup(close) {
         Label("Your lists", size = 20.sp, weight = FontWeight.Bold); Muted("Put ${c.item.name} in lists of your own, like Sport or News. They show next to Favorites.", Modifier.padding(bottom = 10.dp))
         for (l in lists) { val on = c.versions.any { it.key in l.keys }
-            Row(verticalAlignment = Alignment.CenterVertically) { MenuRow(l.name, if (on) Icons.check else Icons.plus, "${l.keys.size}", on, Modifier.weight(1f)) { app.saveLists(lists.map { if (it.id != l.id) it else app.streamme.ChannelList(l.id, l.name, if (on) l.keys - c.versions.map { v -> v.key }.toSet() else l.keys + c.key) }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { MenuRow(l.name, if (on) Icons.check else Icons.plus, "${l.keys.size}", on, Modifier.weight(1f)) { app.saveLists(lists.map { if (it.id != l.id) it else ChannelList(l.id, l.name, if (on) l.keys - c.versions.map { v -> v.key }.toSet() else l.keys + c.key) }) }
                 IconBtn(Icons.trash, "Delete ${l.name}", tint = LocalPalette.current.muted) { app.saveLists(lists.filter { it.id != l.id }) } } }
-        Spacer(Modifier.height(8.dp)); val add = { if (name.isNotBlank()) { app.saveLists(lists + app.streamme.ChannelList("l" + System.currentTimeMillis().toString(36), name.trim().take(40), listOf(c.key))); name = "" } }
+        Spacer(Modifier.height(8.dp)); val add = { if (name.isNotBlank()) { app.saveLists(lists + ChannelList("l" + System.currentTimeMillis().toString(36), name.trim().take(40), listOf(c.key))); name = "" } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Field(name, { name = it }, "New list", Modifier.weight(1f)) { if (!app.tv) add() }; Btn("Add", enabled = name.isNotBlank(), onClick = add) }
         Buttons { Btn("Done", look = Look.PRIMARY, onClick = close) }
     } }

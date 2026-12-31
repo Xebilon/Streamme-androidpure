@@ -1,5 +1,7 @@
 package app.streamme.ui
 
+import app.streamme.core.Kind
+import app.streamme.core.Account
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,7 +84,7 @@ private fun SignIn(app: AppModel) {
         if (app.signInError.isNotEmpty()) Label(app.signInError, Modifier.fillMaxWidth().padding(bottom = 14.dp).background(p.live.copy(alpha = .1f), RoundedCornerShape(8.dp)).border(1.dp, p.live.copy(alpha = .35f), RoundedCornerShape(8.dp)).padding(12.dp), 14.sp, if (p.light) Color(0xFFA01624) else Color(0xFFFFC2C8))
         Field(server, { v ->
             // a whole playlist link fills in the rest by itself
-            val a = if ("username=" in v) app.streamme.core.Account.parse(v) else null
+            val a = if ("username=" in v) Account.parse(v) else null
             if (a != null && a.user.isNotEmpty()) { server = a.server; user = a.user; pass = a.pass } else server = v
         }, "http://provider.com:8080", Modifier.startHere(), "Server", type = KeyboardType.Uri, action = ImeAction.Next)
         Spacer(Modifier.height(12.dp)); Field(user, { user = it }, "", label = "Username", action = ImeAction.Next)
@@ -149,8 +151,8 @@ private fun Main(app: AppModel) {
                         Page.HOME -> Home(app, top)
                         Page.LIVE -> LivePage(app, under)
                         Page.GUIDE -> GuidePage(app, under)
-                        Page.MOVIES -> Browse(app, app.streamme.core.Kind.MOVIE, under)
-                        Page.SERIES -> Browse(app, app.streamme.core.Kind.SERIES, under)
+                        Page.MOVIES -> Browse(app, Kind.MOVIE, under)
+                        Page.SERIES -> Browse(app, Kind.SERIES, under)
                         Page.LIST -> MyList(app, under)
                     }
                 }
