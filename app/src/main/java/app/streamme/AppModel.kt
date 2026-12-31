@@ -270,13 +270,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading?.cancel()
         loading = scope.launch {
             try {
-<<<<<<< HEAD
                 val r = loader().load(api, second?.let { Api(http, it) }); Bench.mark("downloaded"); Bench.heap("downloaded")
-                info = r.info; saveInfo(); tries.worked(); nowMissing(r.missing)
-=======
-                val r = loader().load(api, second?.let { Api(http, it) })
                 info = r.info; saveInfo(); if (r.missing.isEmpty()) tries.worked(); nowMissing(r.missing)
->>>>>>> main
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 Bench.mark("saved"); ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
@@ -350,13 +345,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
                 if (account != a || refreshing !== job) return@launch
                 Bench.mark("refresh-saved"); Bench.heap("refresh-loaded")
                 u.second?.let { store["prov2max:${a.id}"] = it.maxConnections }
-<<<<<<< HEAD
-                info = u.info; saveInfo(); tries.worked(); nowMissing(u.missing)
-                if (!roomForTwo(u.size)) { if (quiet && !waitsForLists(old)) { newOneWaits = true; Bench.mark("refresh-waits") } else openAgain() }
-=======
                 info = u.info; saveInfo(); if (u.missing.isEmpty()) tries.worked(); nowMissing(u.missing)
-                if (!roomForTwo(u.size)) { if (quiet && !waitsForLists(old)) newOneWaits = true else openAgain() }
->>>>>>> main
+                if (!roomForTwo(u.size)) { if (quiet && !waitsForLists(old)) { newOneWaits = true; Bench.mark("refresh-waits") } else openAgain() }
                 else {
                     val raw = withContext(Dispatchers.IO) { Cache.load(file) } ?: throw java.io.IOException("Couldn't read the new library")
                     shows.clear(); guide.clear(); build(raw); touch(); syncOutside(); Bench.mark("refreshed"); Bench.heap("refreshed")
@@ -389,13 +379,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         touch(); refreshIfOld()
     }
     /** a new library if it's old: never while you watch, and not on mobile data with the data saver on */
-<<<<<<< HEAD
-    private fun refreshIfOld() { if (isDue() && !watching && !saverOn() && online && tries.mayTry()) refresh(true) }
-    private fun isDue(): Boolean { val at = library?.raw?.savedAt ?: return false; return !newOneWaits && (missing.isNotEmpty() || System.currentTimeMillis() + Bench.aged - at > refreshEvery()) }
-=======
     private fun refreshIfOld() { if (isDue() && !watching && (missing.isNotEmpty() || !saverOn()) && online && tries.mayTry()) refresh(true) }
-    private fun isDue(): Boolean { val at = library?.raw?.savedAt ?: return false; return !newOneWaits && (missing.isNotEmpty() || System.currentTimeMillis() - at > refreshEvery()) }
->>>>>>> main
+    private fun isDue(): Boolean { val at = library?.raw?.savedAt ?: return false; return !newOneWaits && (missing.isNotEmpty() || System.currentTimeMillis() + Bench.aged - at > refreshEvery()) }
 
     private suspend fun build(all: RawLibrary) {
         val p = if (has("kids")) profile else Profile(profile.id, profile.name, profile.color, profile.kids, profile.language)
