@@ -128,6 +128,10 @@ def part_b():
             if sh('getprop sys.boot_completed').strip() == '1': break
             time.sleep(3)
         adb('root'); time.sleep(4); adb('wait-for-device'); time.sleep(45); p = prefs('recordings'); say('   ', p[-400:]); s = sh('dumpsys activity services app.streamme | grep -E "ServiceRecord|isForeground" | head -4'); say('   ', s); say('   exits:', sh(f'dumpsys activity exit-info {PKG} | grep -E "reason=|description" | head -6')); c = check_crash('after restart'); return 'recording' in p and 'isForeground=true' in s and not c or s
+    @test('a recording that passes the time Android 15 allows')
+    def _(t):
+        if API < 35: return True
+        sh('device_config put activity_manager data_sync_fgs_timeout_duration 20000'); start(); time.sleep(6); bench('closeall'); bench('page|LIVE'); time.sleep(3); n = find('Slow Start'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(3); tap('^Record'); time.sleep(6); say('   ', sh('dumpsys activity services app.streamme | grep -E "isForeground|foregroundServiceType" | head -3')); key(3); time.sleep(70); c = check_crash('recording too long'); say('   ', prefs('recordings')[-300:]); sh('device_config delete activity_manager data_sync_fgs_timeout_duration'); return not c
     @test('reminder is still there after a restart')
     def _(t):
         a = sh('dumpsys alarm | grep -c "app.streamme.REMIND"').strip(); say('   reminder alarms now:', a); return True

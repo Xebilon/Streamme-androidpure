@@ -25,7 +25,7 @@ log = Log()
 def uptime(): return int(float(sh('cat /proc/uptime').split()[0]) * 1000)
 def check_crash(where):
     c = log.crashes()
-    if c: say('CRASH', where, '|', ' / '.join(x.strip() for x in c[:9])[:1100]); adb('logcat', '-b', 'crash', '-c')
+    if c: say('CRASH', where, '|', ' / '.join(x.strip() for x in c[:26])[:3400]); adb('logcat', '-b', 'crash', '-c')
     return bool(c)
 def ui():
     for _ in range(3):
@@ -35,6 +35,11 @@ def ui():
             for n in ET.fromstring(x).iter('node'):
                 b = list(map(int, re.findall(r'\d+', n.get('bounds'))));
                 if len(b) == 4 and (n.get('text') or n.get('content-desc')): out.append(((n.get('text') or n.get('content-desc')).strip(), (b[0] + b[2]) // 2, (b[1] + b[3]) // 2, n.get('focused') == 'true', b))
+            bad = [n for n in out if "isn't responding" in n[0]]
+            if bad:
+                c = [n for n in out if n[0] in ('Close app', 'Wait')]
+                if 'StreamMe' in bad[0][0]: print('>> ANR', bad[0][0], flush=True)
+                if c: sh(f'input tap {c[0][1]} {c[0][2]}'); time.sleep(1.5); continue
             return out
         time.sleep(1)
     return []

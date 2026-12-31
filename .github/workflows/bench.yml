@@ -4,7 +4,7 @@ on:
     branches: [native]
 permissions:
   contents: read
-concurrency: { group: bench, cancel-in-progress: false }
+concurrency: { group: "bench-${{ github.sha }}", cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest

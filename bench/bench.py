@@ -36,7 +36,7 @@ if HEAP:
     time.sleep(15); sh('input keyevent 82; svc power stayon true')
     say('heap now', sh('getprop dalvik.vm.heapgrowthlimit; getprop dalvik.vm.heapsize').split())
 if E.get('SIZE'): sh(f"wm size {E['SIZE']}; wm density {E['DENSITY']}")
-full = coremark(); rec('coremark full', round(full))
+time.sleep(20); full = max(coremark() for _ in range(3)); rec('coremark full', round(full))
 if RAM:
     tot = int(re.search(r'\d+', sh('cat /proc/meminfo | head -1'))[0]) // 1024; hog = tot - RAM
     if hog > 60: say(sh(f'/data/local/tmp/hog {hog}', 60).strip()); time.sleep(10)
