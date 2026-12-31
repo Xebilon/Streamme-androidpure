@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
  * Subtitles from the internet (Beta): SubDL first, OpenSubtitles as the backup, each with the user's own free
  * account (the keys are typed into StreamMe's Settings; StreamMe has no account there of its own). Only the
  * title's name, year, TMDB number, season and episode, and those keys, are sent.
- * The page has the same thing for the PC and the LG TV (SubWeb in Reelbox.html). Everything here blocks: call it
+ * Everything here blocks: call it
  * from a background thread.
  */
 object SubSearch {

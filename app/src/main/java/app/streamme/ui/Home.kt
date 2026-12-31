@@ -78,6 +78,7 @@ fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val onTitle: (TitleCard) -> (Boolean) -> Unit = { c -> { on -> if (on && follow) behind = c } }
 
     val list = rememberLazyListState(); val away by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 150 } }; LaunchedEffect(away) { onScroll(away) }
+    if (app.tv) LaunchedEffect(Unit) { list.scrollToItem(0) }   // coming back Home starts at the top, where the remote starts
     Box(Modifier.fillMaxSize()) {
         if (follow) Crossfade(behind, animationSpec = tween(500), label = "behind") { c -> if (c != null) Box(Modifier.fillMaxSize()) { Picture(c.pick { it.backdrop }.ifEmpty { extras[c.key]?.backdrop?.ifEmpty { null } ?: c.pick { it.logo } }, 780, Modifier.fillMaxSize(), alpha = .28f); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, p.bg)))) } }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 50.dp)) {

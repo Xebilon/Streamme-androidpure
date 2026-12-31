@@ -94,7 +94,7 @@ private fun ChannelSide(app: AppModel, card: ChannelCard, list: List<ChannelCard
         now.current?.let { x -> item { Box(Modifier.fillMaxWidth().press(12.dp) { app.play(card, list) }.background(p.surface).padding(15.dp)) { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Tag("Now"); Label(x.title, size = 16.sp, weight = FontWeight.Bold); Muted("${app.clock(x.start)} – ${app.clock(x.end)}", size = 13.sp); Bar(Guide.progress(x, at)); if (x.description.isNotEmpty()) Label(x.description, size = 13.5.sp, lines = 5) } } } }
         now.next?.let { x -> item { Column(Modifier.fillMaxWidth().press(12.dp) { app.open(Overlay.About(card.key, x)) }.background(p.surface).padding(15.dp), Arrangement.spacedBy(4.dp)) { Label("NEXT", size = 11.sp, color = p.muted, weight = FontWeight.ExtraBold); Label(x.title, weight = FontWeight.SemiBold); Muted("${app.clock(x.start)} – ${app.clock(x.end)}", size = 13.sp) } } }
         if (later.isNotEmpty()) item { Label("LATER", Modifier.padding(top = 8.dp), 11.sp, p.muted, FontWeight.ExtraBold) }
-        items(later, { it.start }) { x -> Row(Modifier.fillMaxWidth().press(8.dp) { app.open(Overlay.About(card.key, x)) }.padding(horizontal = 10.dp, vertical = 8.dp), Arrangement.spacedBy(16.dp)) { Muted(app.clock(x.start), Modifier.width(54.dp), 13.5.sp); Label(x.title, Modifier.weight(1f), 14.sp, lines = 1); if (app.has("reminders") && app.reminded(card.item, x)) Icon(Icons.clock, tint = p.accent, size = 15.dp) } }
+        items(later, { it.start }) { x -> Row(Modifier.fillMaxWidth().press(8.dp) { app.open(Overlay.About(card.key, x)) }.padding(horizontal = 10.dp, vertical = 8.dp), Arrangement.spacedBy(16.dp)) { Muted(app.clock(x.start), Modifier.width(66.dp), 13.5.sp, 1); Label(x.title, Modifier.weight(1f), 14.sp, lines = 1); if (app.has("reminders") && app.reminded(card.item, x)) Icon(Icons.clock, tint = p.accent, size = 15.dp) } }
         if (day.isEmpty() && app.has("guide")) item { Muted("No guide info for this channel.") }
     }
 }
@@ -180,7 +180,7 @@ private fun PhoneGuideCard(app: AppModel, c: ChannelCard, n: Int, list: List<Cha
     Column(Modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(12.dp)).padding(8.dp)) {
         Row(Modifier.fillMaxWidth().press(8.dp, onLong = { app.open(Overlay.ChannelMenu(c.key)) }) { app.play(c, list) }.padding(6.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) { Label("$n", size = 12.sp, color = p.dim); Logo(c.item.logo, c.item.name); Label(c.item.name, Modifier.weight(1f), weight = FontWeight.SemiBold, lines = 1); c.catchUp?.let { CatchUpMark(it.catchUpDays) } }
         for (x in shown) { val on = x.start <= at
-            Row(Modifier.fillMaxWidth().press(8.dp) { if (on) app.play(c, list) else app.open(Overlay.About(c.key, x)) }.padding(horizontal = 8.dp, vertical = 7.dp), Arrangement.spacedBy(12.dp)) { Label(app.clock(x.start), Modifier.width(50.dp), 13.sp, if (on) p.accent else p.muted); Column(Modifier.weight(1f)) { Label(x.title, size = 14.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, lines = 1); if (on) Bar(Guide.progress(x, at), Modifier.padding(top = 4.dp)) } } }
+            Row(Modifier.fillMaxWidth().press(8.dp) { if (on) app.play(c, list) else app.open(Overlay.About(c.key, x)) }.padding(horizontal = 8.dp, vertical = 7.dp), Arrangement.spacedBy(12.dp)) { Label(app.clock(x.start), Modifier.width(66.dp), 13.sp, if (on) p.accent else p.muted, lines = 1); Column(Modifier.weight(1f)) { Label(x.title, size = 14.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, lines = 1); if (on) Bar(Guide.progress(x, at), Modifier.padding(top = 4.dp)) } } }
         if (shown.isEmpty()) Label("No guide info", Modifier.padding(8.dp), 13.sp, p.dim)
     }
 }
@@ -221,7 +221,7 @@ fun CatchUpList(key: String, close: () -> Unit) { val app = LocalApp.current; va
         val l = past
         if (l == null) item { Waiting() } else if (l.isEmpty()) item { NothingHere("No recorded programmes found for this channel.", Icons.arc) }
         else l.groupBy { app.day(it.start) }.forEach { (day, x) -> item("d$day") { Heading(day) }; items(x, { it.start }) { r ->
-            Row(Modifier.fillMaxWidth().then(if (r === l[0]) Modifier.startHere() else Modifier).press(10.dp) { app.replay(c, r) }.padding(horizontal = 10.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Muted(app.clock(r.start), Modifier.width(56.dp)); Label(r.title.ifEmpty { "Untitled" }, Modifier.weight(1f), lines = 2); Muted("${(r.end - r.start) / MIN} min", size = 13.sp); Icon(Icons.play, tint = p.accent, size = 16.dp) } } }
+            Row(Modifier.fillMaxWidth().then(if (r === l[0]) Modifier.startHere() else Modifier).press(10.dp) { app.replay(c, r) }.padding(horizontal = 10.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Muted(app.clock(r.start), Modifier.width(70.dp), lines = 1); Label(r.title.ifEmpty { "Untitled" }, Modifier.weight(1f), lines = 2); Muted("${(r.end - r.start) / MIN} min", size = 13.sp); Icon(Icons.play, tint = p.accent, size = 16.dp) } } }
     } } } }
 
 @Composable
