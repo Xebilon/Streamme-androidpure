@@ -10,7 +10,7 @@ W2 = 'River Mountain City Garden Night Summer Winter House Road Ocean Forest Isl
 W3 = 'of Tomorrow|of the North|Returns|in Paris|and the Wolf|Forever|Part II|on Fire|at Dawn|Without End|of Glass|for Two|Rising|Down Under|by the Sea|'.split('|')
 CC = ['SE', 'NO', 'DK', 'FI', 'UK', 'US', 'DE', 'FR', 'ES', 'IT', 'PL', 'NL']
 SPECIAL = {1: 'SE: Test One HD', 2: 'SE: Test Two FHD', 3: 'SE: Dead First HD', 4: 'SE: Dead First FHD', 5: 'SE: Freeze HD', 6: 'SE: Slow Start HD', 7: 'SE: Hevc Ten HEVC', 8: 'SE: Big Rate 4K', 9: 'SE: Radio Only', 10: 'SE: No Such Channel'}
-FILMS = {1: ('Test Mp Four (2020)', 'mp4'), 2: ('Test Matroska (2021)', 'mkv'), 3: ('Test Avi (1999)', 'avi'), 4: ('Test Hevc (2022)', 'mkv'), 5: ('Test Big Rate (2023)', 'mkv'), 6: ('Test Dead (2010)', 'mp4'), 7: ('Test Dolby (2018)', 'mkv'), 8: ('Test Flv (2005)', 'flv')}
+FILMS = {1: ('Test Mp Four (2020)', 'mp4'), 2: ('Test Matroska (2021)', 'mkv'), 3: ('Test Avi (1999)', 'avi'), 4: ('Test New Codec (2022)', 'mkv'), 5: ('Test Big Rate (2023)', 'mkv'), 6: ('Test Dead (2010)', 'mp4'), 7: ('Test Dolby (2018)', 'mkv'), 8: ('Test Flv (2005)', 'flv')}
 def name(i): r = i * 2654435761 % 2**32; return f"{W1[r % 20]} {W2[r // 20 % 20]} {W3[r // 400 % 16]}".strip() + (f" {r // 6400 % 90 + 2}" if r % 5 == 0 else '')
 def base(h): return 'http://' + h.headers.get('Host', '10.0.2.2:%d' % PORT)
 cache = {}
@@ -58,8 +58,9 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header('Content-Type', t); self.send_header('Content-Length', str(len(b)))
         for k, v in more: self.send_header(k, v)
         self.end_headers()
-        if FLAG['slow'] and len(b) > 200000:   # a line of so many Mbit/s
-            for i in range(0, len(b), 65536): self.wfile.write(b[i:i + 65536]); time.sleep(65536 * 8 / (FLAG['slow'] * 1e6))
+        slow = FLAG['slow']
+        if slow and len(b) > 200000:   # a line of so many Mbit/s
+            for i in range(0, len(b), 65536): self.wfile.write(b[i:i + 65536]); time.sleep(65536 * 8 / (slow * 1e6))
         else: self.wfile.write(b)
     def file(self, p, t):
         n = os.path.getsize(p); a, z = 0, n - 1; r = re.match(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
@@ -103,6 +104,7 @@ class H(BaseHTTPRequestHandler):
             f = re.match(r'/img/([a-z])(\d+)', p); return self.file(f"{V}/img/{f[1]}{int(f[2]) % 12}.jpg", 'image/jpeg')
         user = q.get('username', '')
         if p == '/player_api.php':
+            if user == 'plist': return self.out('no', 'text/plain', 404)
             a = q.get('action', ''); host = base(self)
             if q.get('password') != 'pass': return self.out({'user_info': {'auth': 0}})
             if not a: return self.out({'user_info': {'username': user, 'password': 'pass', 'auth': 1, 'status': 'Active', 'exp_date': str(int(time.time()) + 200 * 86400), 'is_trial': '0', 'active_cons': str(OPEN['n']), 'max_connections': str(FLAG['max']), 'allowed_output_formats': ['m3u8', 'ts']}, 'server_info': {'url': host, 'port': str(PORT), 'https_port': '', 'server_protocol': 'http', 'timezone': 'UTC', 'timestamp_now': int(time.time()), 'time_now': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())}})
@@ -131,7 +133,7 @@ class H(BaseHTTPRequestHandler):
         m = re.match(r'/live/([^/]+)/([^/]+)/(\d+)\.(ts|m3u8)$', p)
         if m:
             i = int(m[3])
-            if i in (3, 10): return self.out('gone', 'text/plain', 404)
+            if i in (4, 10): return self.out('gone', 'text/plain', 404)
             if i == 6: time.sleep(4)
             src = {7: 'hevc', 8: 'big', 9: 'radio'}.get(i, 'live%d' % (i % 3))
             if m[4] == 'ts': return self.pipe(f'{V}/{src}.ts', 12 if i == 5 else None)

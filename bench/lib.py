@@ -53,6 +53,23 @@ def tap(what, wait=1.2, t=6):
         time.sleep(.5)
 def key(*k, wait=.25):
     for x in k: sh(f'input keyevent {x}'); time.sleep(wait)
+def views():
+    """the player's own buttons: id -> (x, y, shown, text)"""
+    o = sh(f'dumpsys activity {PKG}/.player.PlayerActivity', 40); out = {}; st = []
+    for l in o.splitlines():
+        m = re.match(r'( *)([\w.$]+)\{\w+ (\S+) \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)(.*)', l)
+        if not m: continue
+        d = len(m[1]); a, b, c, e = map(int, (m[4], m[5], m[6], m[7]))
+        while st and st[-1][0] >= d: st.pop()
+        x, y, v = (st[-1][1:] if st else (0, 0, True)); x += a; y += b; v = v and m[3][0] == 'V'; st.append((d, x, y, v)); i = re.search(r'app:id/(\w+)', m[8])
+        if i: out[i[1]] = (x + (c - a) // 2, y + (e - b) // 2, v)
+    return out
+def press(i, wait=1.5):
+    v = views().get(i)
+    if not v or not v[2]:
+        key(85, wait=1); v = views().get(i)   # pausing brings the buttons up
+    if not v or not v[2]: say('   (no button', i, v, ')'); return False
+    sh(f'input tap {v[0]} {v[1]}'); time.sleep(wait); return True
 def shot(name, w=360):
     open('/tmp/s.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
     run(f'ffmpeg -y -loglevel error -i /tmp/s.png -vf scale={w}:-2 -q:v 9 /tmp/s.jpg'); print('PIC', name + '.jpg', base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
@@ -65,7 +82,7 @@ def pid(): return sh(f'pidof {PKG}').strip()
 def start(extra=''): return sh(f'am start -W -n {PKG}/.MainActivity {extra}', 120)
 def stop(): sh(f'am force-stop {PKG}'); time.sleep(1.5)
 def setup():
-    adb('root'); time.sleep(3); adb('wait-for-device'); sh('settings put global window_animation_scale 1; svc power stayon true; settings put secure immersive_mode_confirmations confirmed; settings put system screen_off_timeout 1800000')
+    adb('root'); time.sleep(3); adb('wait-for-device'); sh('settings put global window_animation_scale 1; svc power stayon true; settings put global hide_error_dialogs 1; settings put secure immersive_mode_confirmations confirmed; settings put system screen_off_timeout 1800000')
     r = run(['adb', 'install', '-r', '-g', '/tmp/app/app-release.apk'], 300); say('install', (r.stdout + r.stderr).strip()[-120:]); sh('logcat -G 4M')
     say('device: Android', sh('getprop ro.build.version.release').strip(), 'API', sh('getprop ro.build.version.sdk').strip(), sh('uname -m').strip(), '| root:', sh('id -u').strip(), '|', sh('cat /proc/meminfo | head -1').strip(), '| cores', sh('nproc').strip(), '| heap', sh('getprop dalvik.vm.heapgrowthlimit').strip(), '/', sh('getprop dalvik.vm.heapsize').strip(), '|', sh('wm size').strip(), sh('wm density').strip())
 def signin(user):

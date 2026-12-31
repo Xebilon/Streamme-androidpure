@@ -1,8 +1,21 @@
 [
  {
-  "name": "probe-phone35",
+  "name": "phone35-a",
   "api": 35,
-  "run": "probe"
+  "run": "features",
+  "part": "a"
+ },
+ {
+  "name": "phone35-b",
+  "api": 35,
+  "run": "features",
+  "part": "b"
+ },
+ {
+  "name": "phone35-c",
+  "api": 35,
+  "run": "features",
+  "part": "c"
  },
  {
   "name": "probe-tv28",
@@ -13,6 +26,11 @@
   "run": "probe"
  },
  {
+  "name": "probe-23",
+  "api": 23,
+  "run": "probe"
+ },
+ {
   "name": "try-2gb",
   "api": 30,
   "core": 8000,
@@ -20,17 +38,5 @@
   "heap": "192m/512m",
   "users": "small large",
   "vram": "3072M"
- },
- {
-  "name": "phone35-a",
-  "api": 35,
-  "run": "features",
-  "part": "a"
- },
- {
-  "name": "phone35-c",
-  "api": 35,
-  "run": "features",
-  "part": "c"
  }
 ]

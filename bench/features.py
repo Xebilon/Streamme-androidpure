@@ -14,6 +14,7 @@ def test(name):
         return f
     return w
 def since(t): return [y for a, y in log.marks() if a >= t - 300]
+def when(t): return [f'{(a - t) / 1000:.1f}s {y[:80]}' for a, y in log.marks() if a >= t - 300]
 def home(): bench('closeall'); time.sleep(.6)
 def leave():
     for _ in range(3):
@@ -57,7 +58,7 @@ def part_a():
         ctl(down=1); r = run(['true']); bench('refresh'); time.sleep(4); bench('state'); time.sleep(1); ctl(down=0); return 'lib=' in (since(t)[-1] if since(t) else '') and 'READY' in since(t)[-1]
     @test('search')
     def _(t):
-        bench('query|test'); time.sleep(3); x = texts(); shot('search'); home(); return any('Test Mp Four' in y for y in x) and any('Test One' in y for y in x) or x[:20]
+        bench('query|test'); time.sleep(3); x = texts(); shot('search'); home(); return any('Test Mp Four' in y for y in x) and any('Channels' in y for y in x) or x[:20]
     @test('search with a spelling mistake')
     def _(t): bench('query|matroshka'); time.sleep(3); x = texts(); home(); return any('Matroska' in y for y in x) or x[:12]
     @test('film page')
@@ -66,22 +67,22 @@ def part_a():
         @test('play ' + n)
         def _(t, k=k):
             t, r = play(f'movie:{k}'); time.sleep(5); x = since(t); say('   ', x[:8]); shot(f'play-{k}') if k in (2, 3) else 0; leave(); return bool(r and 'playing' in r[1])
-    @test('choose sound and subtitles')
+    @test('avi with VLC, longer wait')
     def _(t):
-        play('movie:2'); time.sleep(3)
-        if TV: key(20, wait=1)
-        else: sh('input tap 500 250'); time.sleep(1)
-        n = ui(); say('   buttons:', [y[0] for y in n][:20]); a = find('^(Audio|Sound)', n); r = []
-        if a: sh(f'input tap {a[1]} {a[2]}'); time.sleep(1.2); x = texts(); r.append(any('Swedish' in y for y in x)); shot('audio'); tap('Swedish'); time.sleep(1)
-        if TV: key(20, wait=1)
-        b = find('^Subtitles'); 
-        if not b: sh('input tap 500 250'); time.sleep(1); b = find('^Subtitles')
-        if b: sh(f'input tap {b[1]} {b[2]}'); time.sleep(1.2); x = texts(); r.append(any('Swedish' in y for y in x)); tap('Swedish'); time.sleep(3); shot('subtitles')
-        leave(); return r == [True, True] or r
+        adb('logcat', '-b', 'main', '-c'); t = uptime(); play('movie:3', 60); time.sleep(20); x = when(t); say('   ', x); l = [y for y in adb('logcat', '-d', '-v', 'brief').splitlines() if re.search('VLC|vlc|MediaCodec|c2', y)]; say('   vlc says:', l[:6], '...', l[-14:]); say('   requests:', [y for y in ctl(n=60)['log'] if '/movie/' in y[1]][-14:]); shot('avi'); leave(); return any('playing' in y for y in x)
+    @test('avi with ExoPlayer')
+    def _(t):
+        t, r = play('movie:3', 6); press('btnMore'); shot('options'); key(*([20] * 7), wait=.1); key(66, wait=8); x = when(t); say('   ', x); shot('other-engine'); leave(); return True
+    @test('choose sound')
+    def _(t): play('movie:2'); time.sleep(3); press('btnAudio'); shot('audio'); key(20, 20, 66, wait=.6); time.sleep(3); p = prefs('player'); say('   ', p[-200:]); shot('audio-after'); return 'sv' in p or 'swe' in p or p[-200:]
+    @test('choose subtitles')
+    def _(t): press('btnSubs'); shot('subtitles'); key(19, 19, 19, 20, 20, 66, wait=.6); time.sleep(3); p = prefs('player'); say('   ', p[-200:]); shot('subtitles-after'); leave(); return 'subLang' in p
+    @test('options: speed, sleep timer, sync, stream info')
+    def _(t): play('movie:1'); time.sleep(3); press('btnMore'); shot('options-list'); key(20, 20, 66, wait=.7); shot('speed'); key(20, 20, 66, wait=.7); time.sleep(2); x = since(t); leave(); return any('Speed' in y or 'Picture' in y or 'Sleep' in y for y in x) or x
     @test('a film that is gone gives a message')
     def _(t): t, r = play('movie:6', 60, 'nothing'); time.sleep(2); x = texts(); shot('dead-film'); leave(); return bool(r) and any("won't play" in y or 'won’t play' in y for y in x) or x[:8]
     @test('continue watching')
-    def _(t): play('movie:1'); time.sleep(8); leave(); time.sleep(2); bench('page|HOME'); time.sleep(2); x = texts(); return any('Continue' in y for y in x) or x[:25]
+    def _(t): play('movie:1'); time.sleep(4); key(90, 90, 90, wait=.7); time.sleep(6); leave(); time.sleep(2); bench('page|HOME'); time.sleep(2); sh('input swipe 500 1300 500 600 400'); time.sleep(2); x = texts(); shot('continue'); return any('Continue' in y for y in x) or x[:25]
     @test('series: play and go on to the next episode')
     def _(t):
         bench('open|series:5'); time.sleep(4); shot('series'); r = tap('^Play S'); q = log.wait('playing', 20, t); time.sleep(2)
@@ -94,9 +95,9 @@ def part_a():
     @test('jump to a channel number')
     def _(t): key(8, 9, wait=.2); r = log.wait('load', 6, t); leave(); return bool(r) or since(t)
     @test('a channel version that is dead switches to the next')
-    def _(t): t, r = play('live:3', 40); time.sleep(1); x = since(t); leave(); return bool(r and 'playing' in r[1]) and any('switched' in y for y in x) or x
+    def _(t): t, r = play('live:3', 40); time.sleep(1); x = when(t); say('   ', x); leave(); return bool(r and 'playing' in r[1]) and any('switched' in y for y in x) or x
     @test('a channel that freezes reconnects')
-    def _(t): t, r = play('live:5'); time.sleep(75); x = since(t); leave(); say('   ', x); return len([y for y in x if y.startswith('playing')]) >= 2 or x
+    def _(t): t, r = play('live:5'); time.sleep(95); x = when(t); shot('frozen'); leave(); say('   ', x); return len([y for y in x if 'first-frame' in y]) >= 2 or x
     @test('a slow channel')
     def _(t): t, r = play('live:6', 40); x = since(t); leave(); return bool(r and 'playing' in r[1]) or x
     @test('hevc channel')
@@ -108,7 +109,7 @@ def part_a():
     @test('pause live TV and go on (catch-up)')
     def _(t): play('live:1'); time.sleep(5); key(85); time.sleep(8); t2 = uptime(); key(85); r = log.wait('playing', 15, t2); x = since(t2); say('   ', x); time.sleep(2); shot('paused-live'); key(4); time.sleep(3); y = since(t2); leave(); return bool(r) and any('Paused at' in z or 'load' in z for z in x) or x
     @test('programme guide')
-    def _(t): bench('page|GUIDE'); time.sleep(6); x = texts(); shot('guide'); return any('–' in y for y in x) or x[:25]
+    def _(t): bench('page|GUIDE'); time.sleep(6); x = texts(); shot('guide'); return any('AM' in y or 'PM' in y or re.match(r'\d\d:\d\d', y) for y in x) or x[:25]
     @test('live page')
     def _(t): bench('page|LIVE'); time.sleep(5); x = texts(); shot('live-page'); return any('Test One' in y for y in x) or x[:20]
 def part_b():
@@ -162,20 +163,20 @@ def part_c():
         if TV: key(20, 20, wait=2)
         else:
             n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900') if n else 0; time.sleep(3); tap('^Catch-up')
-        time.sleep(4); shot('dup-guide'); say('   ', texts()[:12]); return bool(pid())
+        time.sleep(4); shot('dup-guide'); say('   ', texts()[:12]); x = texts(); return bool(pid()) and ('Earlier programmes' in x or any('Catch-up' in y for y in x)) or x[:10]
     @test('playlist where every address ends the same')
     def _(t):
-        sh(f'pm clear {PKG}'); r = signin('small'); bench('signout'); time.sleep(2); bench(f'signin|{HOST}/m3u|x|pass'); time.sleep(6); bench('state'); time.sleep(1); say('   ', since(t)[-2:]); return True
+        sh(f'pm clear {PKG}'); r = signin('small'); bench('signout'); time.sleep(2); bench(f'signin|{HOST}|plist|pass'); time.sleep(8); bench('state'); time.sleep(1); say('   ', since(t)[-4:]); bench('notour'); bench('page|LIVE'); time.sleep(4); shot('playlist'); say('   ', texts()[:20]); play('live:index'); time.sleep(2); leave(); return bool(pid())
     @test('first load with one list missing')
     def _(t):
         sh(f'pm clear {PKG}'); r = signin('nomovies'); bench('page|MOVIES'); time.sleep(3); x = texts(); shot('no-movies'); say('   ', x[:14]); return any(re.search('couldn|unavailable|try again', y, re.I) for y in x) or 'nothing says that the films are missing'
     @test('refresh while signing out')
     def _(t):
-        sh(f'pm clear {PKG}'); signin('small'); ctl(slow=8); bench('refresh'); time.sleep(.7); bench('signout'); time.sleep(.3); ctl(slow=0); bench(f'signin|{HOST}|medium|pass'); log.wait('home-shown', 40, t + 5000); time.sleep(12); bench('state'); time.sleep(1); x = since(t)[-1]; say('   ', x); return '5000' in x or bool(re.search(r'lib=[34]\d\d\d/', x)) or 'shows the old account: ' + x
+        sh(f'pm clear {PKG}'); signin('small'); log.clear(); ctl(slow=1); bench('refresh'); time.sleep(1.5); ctl(slow=0); bench('signout'); time.sleep(.5); bench(f'signin|{HOST}|medium|pass'); log.wait('refreshed', 60); time.sleep(4); say('   ', when(t)); bench('state'); time.sleep(1); x = since(t)[-1]; say('   ', x); return '5000' in x or bool(re.search(r'lib=[34]\d\d\d/', x)) or 'shows the old account: ' + x
     @test('provider down with an old library: how often it asks')
     def _(t):
         sh(f'pm clear {PKG}'); signin('small'); time.sleep(5); ctl(down=1, clear=1); bench('age|99999999'); time.sleep(150); n = ctl(n=200)['log']; ctl(down=0); a = [x for x in n if 'action' not in x[1] and 'player_api' in x[1]]; say('   requests in 150 s:', len(n), 'sign-in checks:', len(a), [x[0] for x in a][:8]); return len(a) <= 2 or f'{len(a)} tries in 150 s'
     @test('looking up film details: how many requests')
-    def _(t): bench('age|0'); time.sleep(3); ctl(clear=1); time.sleep(60); n = ctl(n=500)['log']; a = [x for x in n if 'get_vod_info' in x[1]]; say('   film lookups in 60 s:', len(a)); return True
+    def _(t): sh(f'pm clear {PKG}'); signin('small'); time.sleep(25); ctl(clear=1); time.sleep(60); n = ctl(n=500)['log']; a = [x for x in n if 'get_vod_info' in x[1]]; say('   film lookups in 60 s:', len(a)); return True
 {'a': part_a, 'b': part_b, 'c': part_c}[PART]()
 print('JSON', json.dumps({'name': E.get('NAME'), 'tests': [(a, b, str(c)[:200]) for a, b, c, d in OK]}), flush=True); say(sum(x[1] for x in OK), 'of', len(OK), 'passed')

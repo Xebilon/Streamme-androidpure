@@ -5,17 +5,14 @@ RES = {}
 def rec(k, v): RES[k] = v; say('RESULT', k, '=', v)
 def coremark(): o = sh('/data/local/tmp/coremark 0x0 0x0 0x66 0 7 1 2000', 300); m = re.search(r'Iterations/Sec\s*:\s*([\d.]+)', o); return float(m[1]) if m else (say('coremark?', o[-300:]), 0)[1]
 def throttle(part):
-    q = run('pgrep -f qemu-system').stdout.split(); n = 0
-    run('sudo sh -c "echo +cpu > /sys/fs/cgroup/cgroup.subtree_control; mkdir -p /sys/fs/cgroup/bench"')
-    for p in q:
-        names = {t: open(f'/proc/{p}/task/{t}/comm').read().strip() for t in os.listdir(f'/proc/{p}/task')}; v = [t for t, c in names.items() if re.match(r'CPU ?\d|.*KVM|qemu-vcpu|vcpu', c)]
-        if not v: say('threads', p, sorted(set(names.values()))[:40]); continue
-        run(f'sudo sh -c "echo {p} > /sys/fs/cgroup/bench/cgroup.procs"')
-        for i, t in enumerate(v):
-            d = f'/sys/fs/cgroup/bench/c{i}'; r = run(f'sudo sh -c "mkdir -p {d}; echo threaded > {d}/cgroup.type; echo +cpu > /sys/fs/cgroup/bench/cgroup.subtree_control; echo {t} > {d}/cgroup.threads; echo {max(1000, int(10000 * part))} 10000 > {d}/cpu.max"')
-            if r.stderr: say('throttle', r.stderr.strip()[:300])
-            n += 1
-    say('limited', n, 'processor threads to', round(part, 3))
+    p = max(run('pgrep qemu-system').stdout.split(), key=lambda x: len(os.listdir(f'/proc/{x}/task')))
+    def used(): return {t: sum(map(int, open(f'/proc/{p}/task/{t}/stat').read().rsplit(')', 1)[1].split()[11:13])) for t in os.listdir(f'/proc/{p}/task')}
+    c = int(sh('nproc 2>/dev/null || grep -c ^processor /proc/cpuinfo') or 4); a = used(); sh(f'for i in $(seq {c}); do (timeout 4 sh -c "while :; do :; done" &) ; done; sleep 4.5'); b = used()
+    v = sorted(b, key=lambda t: a.get(t, 0) - b[t])[:c]; say('processor threads', [(open(f'/proc/{p}/task/{t}/comm').read().strip(), b[t] - a.get(t, 0)) for t in sorted(b, key=lambda t: a.get(t, 0) - b[t])[:c + 2]])
+    run('sudo sh -c "echo +cpu > /sys/fs/cgroup/cgroup.subtree_control; mkdir -p /sys/fs/cgroup/bench"'); r = run(f'sudo sh -c "echo {p} > /sys/fs/cgroup/bench/cgroup.procs"'); e = r.stderr
+    for i, t in enumerate(v):
+        d = f'/sys/fs/cgroup/bench/c{i}'; e += run(f'sudo sh -c "mkdir -p {d}; echo threaded > {d}/cgroup.type"').stderr + run('sudo sh -c "echo +cpu > /sys/fs/cgroup/bench/cgroup.subtree_control"').stderr + run(f'sudo sh -c "echo {t} > {d}/cgroup.threads; echo {max(1000, int(10000 * part))} 10000 > {d}/cpu.max"').stderr
+    say('limited', len(v), 'processor threads to', round(part, 3), e.strip()[:400])
 def swipe(n, up=True, ms=250):
     W, H = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]);
     if sh('dumpsys window displays | grep -m1 cur=').find(f'cur={H}x{W}') >= 0: W, H = H, W
