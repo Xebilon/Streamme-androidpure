@@ -361,10 +361,8 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
  */
 object VlcFonts {
     private val SCRIPTS = listOf("naskharabic", "hebrew", "thai", "devanagari", "bengali", "tamil", "telugu", "armenian", "georgian", "gurmukhi", "gujarati", "kannada", "malayalam", "sinhala", "khmer", "lao", "myanmar", "ethiopic")
-    private var ready: Boolean? = null
     /** [asian]: with Chinese, Japanese and Korean characters */
     @Synchronized fun prepare(c: Context, asian: Boolean) {
-        if (ready == asian) return
         try {
             val dir = java.io.File(c.noBackupFilesDir, "vlcfonts"); val fonts = java.io.File(dir, if (asian) "all" else "some"); val conf = java.io.File(dir, "${fonts.name}.conf"); val mark = java.io.File(fonts, "for")
             if (!conf.exists() || !mark.exists() || mark.readText() != android.os.Build.FINGERPRINT) {
@@ -377,7 +375,7 @@ object VlcFonts {
                 conf.writeText("<?xml version=\"1.0\"?><fontconfig><dir>${fonts.path}</dir><cachedir>${java.io.File(dir, "cache").path}</cachedir><alias><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias></fontconfig>")
                 mark.writeText(android.os.Build.FINGERPRINT)
             }
-            android.system.Os.setenv("FONTCONFIG_FILE", conf.path, true); ready = asian
+            android.system.Os.setenv("FONTCONFIG_FILE", conf.path, true)
         } catch (e: Throwable) { Diag.log(c, "fonts: $e") }
     }
     private val ASIAN = setOf("zh", "ja", "ko", "chi", "zho", "jpn", "kor")
@@ -391,12 +389,12 @@ object VlcFonts {
 class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l: EngineListener, subScale: Float = 1f, subBg: String = "shadow", passthrough: Boolean = false, sound: Int = 0, languages: Array<String> = emptyArray()) : Engine {
     override val name = "VLC"
     private val main = Handler(Looper.getMainLooper())
-    private val vlc = LibVLC(ctx.also { VlcFonts.prepare(it, VlcFonts.asian(*languages)) }, arrayListOf("--network-caching=2000", "--http-reconnect", "--audio-time-stretch",
+    private val vlc = LibVLC(ctx, arrayListOf("--network-caching=2000", "--http-reconnect", "--audio-time-stretch",
         "--sub-text-scale=${(subScale * 100).toInt()}") + (if (passthrough) listOf("--spdif") else Sound.vlcOptions(sound)) + when (subBg) {
             "box" -> listOf("--freetype-background-opacity=200", "--freetype-background-color=0")
             "none" -> listOf("--freetype-outline-thickness=2")
             else -> listOf("--freetype-shadow-opacity=200")
-        })
+        }).also { VlcFonts.prepare(ctx, VlcFonts.asian(*languages)) }   // (after it: VLC says itself where to look for fonts when it starts)
     private val mp = MediaPlayer(vlc)
     private var buffering = true
     private var length = -1L
