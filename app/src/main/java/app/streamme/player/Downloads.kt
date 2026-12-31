@@ -131,6 +131,18 @@ object Downloads {
         save(c, a); next(c)
     }
 
+    /** after signing out: the addresses have the password in them. What is downloaded stays; what isn't finished stops. */
+    @Synchronized fun signedOut(c: Context) {
+        val a = load(c); refresh(c, a); val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            if (o.optString("state") == "done") { o.remove("url"); out.put(o); continue }
+            val id = o.optLong("dm", -1); try { if (id >= 0) dm(c).remove(id) } catch (_: Exception) {}
+            try { File(o.optString("file")).takeIf { it.path.isNotEmpty() }?.delete() } catch (_: Exception) {}
+        }
+        save(c, out)
+    }
+
     fun usedBytes(c: Context): Long = try { dir(c).listFiles()?.sumOf { it.length() } ?: 0 } catch (_: Exception) { 0 }
 
     fun freeBytes(c: Context): Long = try { android.os.StatFs(dir(c).path).availableBytes } catch (_: Exception) { -1 }

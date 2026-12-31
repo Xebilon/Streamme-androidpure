@@ -98,7 +98,7 @@ class OwnGuide(
                 if (b.length > 4_000_000) throw IOException("not a guide")
             }
             if (seen == 0 && listed == 0) throw IOException("no channels in it")
-            for (l in out.values) l.sortBy { it.start }
+            for (e in out) e.setValue(e.value.distinctBy { it.start }.sortedBy { it.start }.toMutableList())
             return One(channels, map, out, seen, listed)
         }
 

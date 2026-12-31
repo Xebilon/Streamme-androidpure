@@ -67,27 +67,31 @@ object Xtream {
 
     fun category(m: Map<*, *>): Category? = m.str("category_id").takeIf { it.isNotEmpty() }?.let { Category(it, m.str("category_name").ifEmpty { "Unnamed" }) }
 
-    fun channel(m: Map<*, *>, source: Int = 1): Channel? {
+    /** [known]: the names already worked out in the library you have, by the name the provider uses */
+    fun channel(m: Map<*, *>, source: Int = 1, known: (String) -> ChannelName? = { null }): Channel? {
         val id = m.str("stream_id"); if (id.isEmpty()) return null
-        return Channel(if (source == 2) Backup.PREFIX + id else id, m.str("name").ifEmpty { "Channel" }, m.str("stream_icon"), m.str("category_id"),
-            if (source == 2) 0 else m.int("num"), catchUp = m.int("tv_archive") == 1, catchUpDays = m.int("tv_archive_duration"), epgId = m.str("epg_channel_id"), source = source)
+        val name = m.str("name").ifEmpty { "Channel" }
+        return Channel(if (source == 2) Backup.PREFIX + id else id, name, m.str("stream_icon"), m.str("category_id"),
+            if (source == 2) 0 else m.int("num"), catchUp = m.int("tv_archive") == 1, catchUpDays = m.int("tv_archive_duration"), epgId = m.str("epg_channel_id"), source = source, parsed = known(name))
     }
 
-    fun movie(m: Map<*, *>, source: Int = 1): Title? {
+    fun movie(m: Map<*, *>, source: Int = 1, known: (String) -> TitleName? = { null }): Title? {
         val id = m.str("stream_id"); if (id.isEmpty()) return null
-        return Title(Kind.MOVIE, if (source == 2) Backup.PREFIX + id else id, m.str("name").ifEmpty { "Untitled" },
+        val name = m.str("name").ifEmpty { "Untitled" }
+        return Title(Kind.MOVIE, if (source == 2) Backup.PREFIX + id else id, name,
             Text.firstUrl(m["stream_icon"]).ifEmpty { m.str("stream_icon") }, m.str("category_id"),
             ext = m.str("container_extension").ifEmpty { "mp4" }.lowercase(Locale.ROOT),
             direct = m.str("direct_source").takeIf { source == 1 && (it.startsWith("http://") || it.startsWith("https://")) }.orEmpty(),
-            rating = m.num("rating"), added = if (source == 2) 0 else m.long("added"), tmdb = tmdb(m), adult = m.str("is_adult") == "1", source = source)
+            rating = m.num("rating"), added = if (source == 2) 0 else m.long("added"), tmdb = tmdb(m), adult = m.str("is_adult") == "1", source = source, parsed = known(name))
     }
 
-    fun series(m: Map<*, *>): Title? {
+    fun series(m: Map<*, *>, known: (String) -> TitleName? = { null }): Title? {
         val id = m.str("series_id"); if (id.isEmpty()) return null
-        return Title(Kind.SERIES, id, m.str("name").ifEmpty { "Untitled" }, m.str("cover"), m.str("category_id"),
+        val name = m.str("name").ifEmpty { "Untitled" }
+        return Title(Kind.SERIES, id, name, m.str("cover"), m.str("category_id"),
             rating = m.num("rating"), added = m.long("last_modified"), tmdb = tmdb(m), adult = m.str("is_adult") == "1",
             year = year(m), plot = m.str("plot"), backdrop = Text.firstUrl(m["backdrop_path"]), genre = Text.genres(m["genre"]).joinToString(", "),
-            cast = m.str("cast").take(240), director = m.str("director").take(100))
+            cast = m.str("cast").take(240), director = m.str("director").take(100), parsed = known(name))
     }
 
     private fun year(m: Map<*, *>): String = (m.str("releaseDate").ifEmpty { m.str("release_date") }.ifEmpty { m.str("year") }).take(4)
@@ -97,9 +101,10 @@ object Xtream {
     fun tmdb(m: Map<*, *>): String {
         for (k in listOf("tmdb", "tmdb_id", "tmdbId", "tmdb_movie_id", "tmdb_tv_id", "tmdbid")) {
             val v = m.str(k).trim()
-            if (TMDB_ID.matches(v) && v.any { it != '0' }) return v
+            if (v.isNotEmpty() && TMDB_ID.matches(v) && v.any { it != '0' }) return v
         }
-        return TMDB_LINK.find(m.str("kinopoisk_url").ifEmpty { m.str("tmdb_url") }.ifEmpty { m.str("tmdb_link") })?.groupValues?.get(1).orEmpty()
+        val link = m.str("kinopoisk_url").ifEmpty { m.str("tmdb_url") }.ifEmpty { m.str("tmdb_link") }
+        return if (link.isEmpty()) "" else TMDB_LINK.find(link)?.groupValues?.get(1).orEmpty()
     }
 
     /** Everything about a series, with its seasons in order. */
@@ -172,7 +177,7 @@ object Guide {
         val end = (m.long("stop_timestamp").takeIf { it > 0 } ?: m.long("end_timestamp")).times(1000).takeIf { it > 0 } ?: time(m.str("end").ifEmpty { m.str("stop") })
         if (start <= 0 || end <= start) null
         else Programme(start, end, text(m.str("title")), text(m.str("description")), m.str("start"), m.int("has_archive") == 1)
-    }.sortedBy { it.start }
+    }.distinctBy { it.start }.sortedBy { it.start }   // some guides have two programmes at the same time
 
     private fun time(s: String): Long {
         if (s.isEmpty()) return 0

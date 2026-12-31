@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +49,20 @@ enum class Stage { START, SIGN_IN, LOADING, READY }
 
 /** Your own things, ready for the screens: worked out once after every change instead of for every card. */
 class Mine(val list: List<String>, val history: Map<String, Watched>, val goOn: List<Watched>) { val keys: Set<String> = list.toHashSet() }
+
+/**
+ * When the last library updates were tried. It's written down before an update starts, so if Android closes the app in the
+ * middle of one (too little memory), the next one waits longer instead of starting again at once.
+ */
+class Tries(ctx: Context) {
+    private val p = ctx.getSharedPreferences("update", Context.MODE_PRIVATE)
+    @SuppressLint("ApplySharedPref") fun start() { p.edit().putInt("fails", p.getInt("fails", 0) + 1).putLong("at", System.currentTimeMillis()).commit() }
+    fun worked() { p.edit().putInt("fails", 0).putLong("at", System.currentTimeMillis()).apply() }
+    fun mayTry(): Boolean {
+        val wait = when (p.getInt("fails", 0)) { 0 -> 1L; 1 -> 2L; 2 -> 10L; 3 -> 60L; else -> 360L } * 60_000
+        return Math.abs(System.currentTimeMillis() - p.getLong("at", 0)) > wait
+    }
+}
 
 /** The whole app's state. The screens read it; everything that happens goes through here. */
 class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: File = ctx.filesDir, val tv: Boolean = ctx.isTvDevice()) {
@@ -66,12 +81,17 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     var catalog by mutableStateOf<Catalog?>(null); private set
     val learner = Learner(this); val ownGuides = OwnGuides(this, http); val tvLink = TvLink(this)
     /** the app is on the screen, and nothing is playing */
-    var visible = true
+    var visible = true; set(v) { if (field && !v) hiddenSince = System.currentTimeMillis(); field = v }
+    private var hiddenSince = 0L
     val watching: Boolean get() = Recorder.watching
     var mine by mutableStateOf(Mine(emptyList(), emptyMap(), emptyList())); private set
     var profile by mutableStateOf(Profile("main", "Me")); private set
     var info by mutableStateOf<AccountInfo?>(null); private set
     var updating by mutableStateOf(false); private set
+    /** lists the provider didn't send, so they are empty here for now */
+    var missing by mutableStateOf<Set<Kind>>(emptySet()); private set
+    /** a new library is saved, but this device has too little memory to change to it while you use the app */
+    private var newOneWaits = false
     var unlocked by mutableStateOf(false); private set
     var online by mutableStateOf(true)
     /** goes up when a setting changes, so what reads settings is drawn again */
@@ -175,11 +195,12 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         scope.launch { while (true) { delay(30_000); minute = System.currentTimeMillis(); if (stage == Stage.READY) { checkReminders(); dimIfQuiet(); if (visible) { refreshIfOld(); ownGuides.daily() } } } }
         val l = store["login"].asMap()
         val file = l["fileMode"] == true; val a = Account(l.str("server"), l.str("user"), l.str("pass"))
+        scope.launch(Dispatchers.IO) { try { Recorder.restore(ctx) } catch (_: Exception) {} }   // one that was cut off carries on
         if (!file && (a.server.isEmpty() || a.user.isEmpty() || a.pass.isEmpty())) { stage = Stage.SIGN_IN; return }
         use(if (file) Account("file", l.str("fileName"), "") else a, file)
         scope.launch {
             val raw = withContext(Dispatchers.IO) { Cache.load(libraryFile()) }; Bench.mark("cache-read")
-            if (raw != null) { ready(raw); if (!file) { if (now() - raw.savedAt > refreshEvery()) refresh(true) else checkQuietly() } }
+            if (raw != null) { ready(raw); if (!file) { if (isDue()) refreshIfOld() else checkQuietly() } }
             else if (file) { store["login"] = null; stage = Stage.SIGN_IN } else load()
         }
     }
@@ -188,10 +209,12 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     val lastUser: String get() = store["login"].asMap().str("user")
 
     private fun use(a: Account, file: Boolean) {
-        account = a; fromFile = file; saved = Saved(store, a.id) { System.currentTimeMillis() }; info = savedInfo()
+        refreshing?.cancel(); refreshing = null; updating = false; newOneWaits = false   // an update for the account before this one
+        account = a; missing = if (file) emptySet() else store["missing:${a.id}"].asList().mapNotNull { x -> Kind.entries.firstOrNull { it.id == x } }.toSet()
+         fromFile = file; saved = Saved(store, a.id) { System.currentTimeMillis() }; info = savedInfo()
         api = newApi(); guide = newGuide(); shows.clear()
     }
-    private fun newApi(): Api {
+    private fun newApi(http: Http = this.http): Api {
         val backups = store["settings"].asMap()["backups"].asList().map { it.toString() }; val safe = secureAddress
         return Api(http, if (safe.isEmpty()) account else account.copy(server = safe), if (safe.isEmpty()) backups else listOf(account.server) + backups) { s -> toast("The server wasn’t answering, so StreamMe switched to ${s.substringAfter("://")}") }
     }
@@ -211,7 +234,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
 
     /* ---------- a second provider: only extra versions of what you have ---------- */
-    fun secondAccount(): Account? { changes; return (store["prov2:${account.id}"] as? Map<*, *>)?.let { Account(it.str("server"), it.str("user"), it.str("pass")) }?.takeIf { it.server.isNotEmpty() && it.user.isNotEmpty() } }
+    fun secondAccount(): Account? { changes; return (store["prov2:${account.id}"] as? Map<*, *>)?.let { Account(it.str("server"), it.str("user"), it.str("pass")) }?.takeIf { it.server.isNotEmpty() && it.user.isNotEmpty() && it.pass.isNotEmpty() } }
     val second: Account? get() = if (fromFile || !has("prov2")) null else secondAccount()
     val secondName: String get() = store["prov2:${account.id}"].asMap().str("name").ifEmpty { "Backup provider" }
     fun accountFor(id: String): Account = if (Backup.isBackup(id)) second ?: api.current else api.current
@@ -239,7 +262,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         if (a.user.isEmpty() || a.pass.isEmpty()) { signInError = "Fill in your username and password."; return }
         store["terms"] = 2L
         store["login"] = if (remember) mapOf("server" to a.server, "user" to a.user, "pass" to a.pass, "remember" to true) else mapOf("server" to a.server, "user" to a.user, "remember" to false)
-        use(a, false); load()
+        use(a, false); if (!remember) Episodes.forget(ctx); load()
     }
 
     private fun load() {
@@ -248,7 +271,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading = scope.launch {
             try {
                 val r = loader().load(api, second?.let { Api(http, it) }); Bench.mark("downloaded"); Bench.heap("downloaded")
-                info = r.info; saveInfo()
+                info = r.info; saveInfo(); tries.worked(); nowMissing(r.missing)
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 Bench.mark("saved"); ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
@@ -287,7 +310,11 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
 
     fun signOut() {
-        loading?.cancel(); store["login"] = mapOf("server" to if (fromFile) "" else account.server, "user" to if (fromFile) "" else account.user, "remember" to false)
+        loading?.cancel(); refreshing?.cancel(); refreshing = null; updating = false; newOneWaits = false
+        // nothing that can reach the provider stays on the device
+        Episodes.forget(ctx); Recorder.signedOut(ctx); Downloads.signedOut(ctx); Reminders.clear(ctx)
+        (store["prov2:${account.id}"] as? Map<*, *>)?.let { store["prov2:${account.id}"] = it - "pass" }
+        store["login"] = mapOf("server" to if (fromFile) "" else account.server, "user" to if (fromFile) "" else account.user, "remember" to false)
         val f = libraryFile(); learner.close(); later { f.delete() }
         overlays.clear(); library = null; catalog = null; info = null; signInError = ""; stage = Stage.SIGN_IN
         syncOutside()
@@ -302,29 +329,58 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
 
     /* ---------- the library ---------- */
     fun refreshEvery(): Long = when (val v = pref("autoRefresh", "3")) { "off" -> Long.MAX_VALUE; else -> (v.toLongOrNull() ?: 3) * 3_600_000L }
+    private var refreshing: Job? = null
+    private val tries = Tries(ctx)
+    /** in the background and out of the way */
+    private val quietHttp by lazy { if (http is AndroidHttp) AndroidHttp(Executors.newSingleThreadExecutor { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "update") }.asCoroutineDispatcher()) else http }
     fun refresh(quiet: Boolean) {
         if (updating || stage != Stage.READY || fromFile || quiet && watching) return
-        updating = true
-        scope.launch {
+        val old = library?.raw ?: return; val a = account; val file = libraryFile()
+        updating = true; tries.start()
+        val h = if (quiet) quietHttp else http
+        lateinit var job: Job
+        job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
-                val r = Loader({ System.currentTimeMillis() }, ::date).load(api, second?.let { Api(http, it) }, library!!.raw)
-                r.second?.let { store["prov2max:${account.id}"] = it.maxConnections }
-                r.info?.let { info = it; saveInfo() }
-                Bench.heap("refresh-loaded"); withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
-                shows.clear(); guide.clear(); build(r.library); touch(); syncOutside(); Bench.mark("refreshed"); Bench.heap("refreshed")
+                val u = withContext(Dispatchers.Default) { Loader({ System.currentTimeMillis() }, ::date).update(newApi(h), second?.let { Api(h, it) }, old, file) }
+                if (account != a || refreshing !== job) return@launch
+                Bench.mark("refresh-saved"); Bench.heap("refresh-loaded")
+                u.second?.let { store["prov2max:${a.id}"] = it.maxConnections }
+                info = u.info; saveInfo(); tries.worked(); nowMissing(u.missing)
+                if (!roomForTwo(u.size)) { if (quiet && !waitsForLists(old)) { newOneWaits = true; Bench.mark("refresh-waits") } else openAgain() }
+                else {
+                    val raw = withContext(Dispatchers.IO) { Cache.load(file) } ?: throw java.io.IOException("Couldn't read the new library")
+                    shows.clear(); guide.clear(); build(raw); touch(); syncOutside(); Bench.mark("refreshed"); Bench.heap("refreshed")
+                }
                 if (!quiet) toast("Library updated")
             } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) toast("Update failed. ${Loader.explain(e)}") }
-            finally { updating = false }
+            finally { if (refreshing === job) { updating = false; refreshing = null } }
         }
+        refreshing = job; job.start()
+    }
+    /** something was missing here and has come now: worth a short wait on the screen */
+    private fun waitsForLists(old: RawLibrary) = missing.isEmpty() && !old.fromPlaylist && (old.channels.isEmpty() || old.movies.isEmpty()) && !watching && overlays.isEmpty()
+    private fun nowMissing(m: Set<Kind>) { missing = m; store["missing:${account.id}"] = if (m.isEmpty()) null else m.map { it.id } }
+    /** can the old and the new library be in memory together for a moment? A cheap TV box can't with a very big one. */
+    private fun roomForTwo(size: Int): Boolean {
+        val max = Runtime.getRuntime().maxMemory(); val total = android.app.ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
+        return size * 2400L < if (total > 1_700_000_000L) max * 6 / 10 else max * 3 / 10
+    }
+    /** lets go of the old library first, then opens the new one */
+    private fun openAgain() {
+        newOneWaits = false; steps = listOf(Step("Opening your new library", Step.State.ACTIVE)); stage = Stage.LOADING
+        overlays.clear(); library = null; catalog = null; shows.clear(); guide.clear()
+        loading = scope.launch { val raw = withContext(Dispatchers.IO) { Cache.load(libraryFile()) }; if (raw != null) ready(raw) else load() }
     }
     /** when you come back to the app */
     fun resumed() {
         minute = System.currentTimeMillis()
         if (library == null) return
+        if (newOneWaits && !watching && System.currentTimeMillis() - hiddenSince > 10 * 60_000) { openAgain(); return }
         touch(); refreshIfOld()
     }
     /** a new library if it's old: never while you watch, and not on mobile data with the data saver on */
-    private fun refreshIfOld() { val at = library?.raw?.savedAt ?: return; if (!watching && !saverOn() && online && System.currentTimeMillis() + Bench.aged - at > refreshEvery()) refresh(true) }
+    private fun refreshIfOld() { if (isDue() && !watching && !saverOn() && online && tries.mayTry()) refresh(true) }
+    private fun isDue(): Boolean { val at = library?.raw?.savedAt ?: return false; return !newOneWaits && (missing.isNotEmpty() || System.currentTimeMillis() + Bench.aged - at > refreshEvery()) }
 
     private suspend fun build(all: RawLibrary) {
         val p = if (has("kids")) profile else Profile(profile.id, profile.name, profile.color, profile.kids, profile.language)
@@ -333,7 +389,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         library = withContext(Dispatchers.Default) {
             countries = Countries.ofCategories(raw)
             val out = if (chosen == null) emptySet() else countries.filterValues { if (it == Countries.OTHER) !chosen.second else it !in chosen.first }.keys
-            Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver))
+            Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver)).also { it.newestMovies; it.newestSeries; it.hasDates }   // sorted here, not while Home is drawn
         }.also { catalog = Catalog(it, learner.book) }
     }
     private var building: Job? = null
@@ -427,7 +483,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     /** series you follow with episodes newer than the last time you watched */
     fun hasNew(card: TitleCard): Boolean {
         if (card.item.kind != Kind.SERIES || card.item.added <= 0) return false
-        val ids = card.versions.mapTo(HashSet()) { it.id }; val seen = lastSeen.entries.filter { it.key in ids }.maxOfOrNull { it.value } ?: return false
+        val seen = card.versions.mapNotNull { lastSeen[it.id] }.maxOrNull() ?: return false
         return card.item.added * 1000 > seen
     }
     private var lastSeen: Map<String, Long> = emptyMap()
@@ -542,7 +598,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     fun multiView(first: ChannelCard) {
         val list = (listOf(first) + channels(category["live"] ?: ALL).filter { !it.item.isHeading && it !== first }.take(600))
         MultiSession.payload = Json.write(mapOf("n" to streams.coerceIn(2, 4), "first" to first.key, "chans" to list.map { c ->
-            mapOf("key" to c.key, "name" to c.item.name, "num" to c.item.number, "urls" to (listOf(c.item) + c.versions.filter { it.source == 2 }.take(1)).flatMap { v -> Xtream.liveLinks(v, accountFor(v.id), "auto", info?.formats.orEmpty()) }.map { mapOf("url" to it.url, "ext" to it.ext) }) }))
+            mapOf("key" to c.key, "name" to c.item.name, "num" to c.item.number, "urls" to (listOf(c.item) + c.versions).distinctBy { it.id }.take(4).flatMap { v -> Xtream.liveLinks(v, accountFor(v.id), "auto", info?.formats.orEmpty()) }.map { mapOf("url" to it.url, "ext" to it.ext) }) }))
         MultiSession.onWatch = { key -> scope.launch { openKey(key) } }
         try { ctx.startActivity(Intent(ctx, MultiViewActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { toast("Couldn’t open multi-view") }
     }
@@ -614,7 +670,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         val kept = back != null && p.start > now() - maxOf(1, back.catchUpDays) * DAY + 3_600_000
         if (!kept && p.end <= now()) { toast("That programme has ended, and this channel has no catch-up."); return }
         val o = mapOf("id" to card.item.id.filter { it.isLetterOrDigit() } + "_" + p.start / 60000, "key" to card.key, "title" to p.title.ifEmpty { "Programme" }, "ch" to card.item.name, "start" to p.start - skew, "end" to p.end - skew,
-            "live" to card.item.url.ifEmpty { api.current.live(card.item.id, "ts") }, "arc" to if (kept) Guide.replayUrl(back!!, p, accountFor(back.id)) else "", "where" to pref("recWhere", "auto"), "maxCons" to (info?.maxConnections ?: 0))
+            "live" to card.item.url.ifEmpty { accountFor(card.item.id).live(Backup.rawId(card.item.id), "ts") }, "arc" to if (kept) Guide.replayUrl(back!!, p, accountFor(back.id)) else "", "where" to pref("recWhere", "auto"), "maxCons" to (info?.maxConnections ?: 0))
         val ok = try { Recorder.add(ctx, Json.write(o)) } catch (e: Exception) { Diag.log(ctx, "record: ${e.message}"); false }
         askNotifications?.invoke()
         toast(if (!ok) "Couldn’t set the recording" else if (kept) "Recording ${p.title}: it’s copied from catch-up once it has ended." else "Recording ${p.title}" + if (info?.maxConnections == 1) ". Your account allows one stream at a time: watching something else can stop it." else "")
@@ -646,7 +702,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         try { WidgetData.save(ctx, Json.write(mapOf("on" to on, "cont" to go, "chans" to ch, "labels" to mapOf("cont" to "Continue watching", "chans" to "Your channels", "empty" to "Open StreamMe")))) } catch (_: Exception) {}
     }
     private fun watchEpisodes() {
-        val l = library ?: return; if (fromFile) return
+        val l = library ?: return; if (fromFile || store["login"].asMap()["remember"] != true) return   // not remembered: nothing may ask the provider while the app is closed
         val ids = if (!has("newEps")) emptyList() else (mine.list.filter { it.startsWith("series:") }.map { it.substring(7) } + mine.history.values.filter { it.kind == "ep" }.map { it.seriesId }).distinct().take(40)
         val counts = store["epcount:${account.id}"].asMap()
         try { Episodes.watch(ctx, Json.write(mapOf("api" to api.current.api(), "items" to ids.mapNotNull { id -> l.title("series:$id")?.let { mapOf("id" to id, "name" to it.name, "count" to counts.int(id)) } }, "hours" to (refreshEvery() / 3_600_000L).coerceIn(1, 12)))) } catch (_: Exception) {}
@@ -658,7 +714,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         if (stage != Stage.READY) { pendingOpen = key; return }
         when {
             key.startsWith("play:") -> key.substring(5).let { k -> (mine.history[k] ?: mine.goOn.firstOrNull { it.key == k })?.let { goOn(it) } }
-            key.startsWith("setup:") -> key.substring(6).split('|').let { open(Overlay.SendToTv(it[0], it.getOrElse(1) { "" })) }
+            // (any web page can open such a link: only an address on your home network is taken)
+            key.startsWith("setup:") -> key.substring(6).split('|').let { if (TvLink.atHome(it[0])) open(Overlay.SendToTv(it[0], it.getOrElse(1) { "" })) else toast("That link isn’t from a TV on your home network, so nothing was sent.") }
             key.startsWith("view:") -> when (key.substring(5)) {
                 "live" -> go(Page.LIVE); "guide" -> go(Page.GUIDE); "downloads" -> open(Overlay.Downloads); "recordings" -> open(Overlay.Recordings); "last" -> lastWatchedChannel()?.let { play(it) }; "search" -> open(Overlay.Search); else -> go(Page.HOME)
             }
@@ -683,7 +740,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     fun reportLink(): String { val e = { x: String -> Text.enc(x) }
         return "https://github.com/${Updates.REPO}/issues/new?title=${e("[${if (tv) "Android TV" else "Android"} ${BuildConfig.VERSION_NAME}] ")}&body=${e("**What happened?**\n\n\n**What did you expect?**\n\n\n**Diagnostics**\n```\n${report().take(if (tv) 520 else 1300)}\n```\n")}" }
 
-    fun backup(): String = saved.backup(account, java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(Date()))
+    /** [passwords]: only for setting up your own TV */
+    fun backup(passwords: Boolean = false): String = saved.backup(account, java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(Date()), passwords)
     fun restore(text: String) {
         val n = saved.restore(text)
         if (n == null) { toast("That file isn’t a StreamMe backup"); return }

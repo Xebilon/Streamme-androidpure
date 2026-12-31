@@ -73,7 +73,7 @@ fun LivePage(app: AppModel, modifier: Modifier) {
         LiveTabs(app)
         CategoryBar(app, "live", Kind.LIVE, Modifier.padding(horizontal = 14.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Field(filter, { filter = it }, "Filter channels", Modifier.weight(1f), icon = Icons.search); Muted("%,d".format(list.count { !it.item.isHeading }), size = 13.sp); if (app.has("record")) IconBtn(Icons.rec, "Recordings", tint = p.muted, size = 38.dp) { app.open(Overlay.Recordings) } }
-        if (list.isEmpty()) NothingHere(when { filter.isNotEmpty() -> "No channel matches “$filter”."; cat == AppModel.FAVORITES -> "No favorites yet. Hold a channel to add it."; else -> "No channels here." }, Icons.tv)
+        if (list.isEmpty()) if (filter.isEmpty() && Kind.LIVE in app.missing) DidNotCome(app, Kind.LIVE) else NothingHere(when { filter.isNotEmpty() -> "No channel matches “$filter”."; cat == AppModel.FAVORITES -> "No favorites yet. Hold a channel to add it."; else -> "No channels here." }, Icons.tv)
         LazyColumn(Modifier.fillMaxSize().focusGroup(), state, PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             items(list, { it.key }) { c -> ChannelRow(c, numbers[c.key] ?: 0, c === current && !phone, if (app.tv && c === current) Modifier.startHere() else Modifier, { on -> if (on) picked = c }) { if (phone || app.tv || picked === c) app.play(c, all) else picked = c } }
         }
@@ -141,7 +141,7 @@ fun GuidePage(app: AppModel, modifier: Modifier) {
             LiveTabs(app); val side = if (phone) 14.dp else 26.dp
             Row(Modifier.fillMaxWidth().padding(horizontal = side), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { if (!phone) { Label("TV Guide", size = 25.sp, weight = FontWeight.Bold); Spacer(Modifier.weight(1f)) } else CategoryBar(app, "live", Kind.LIVE, Modifier.weight(1f)); tools() }
             if (!phone) CategoryBar(app, "live", Kind.LIVE, Modifier.padding(horizontal = side))
-            LazyVerticalGrid(GridCells.Adaptive(330.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (phone) 12.dp else side, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { gridItemsIndexed(list, { _, c -> c.key }) { i, c -> PhoneGuideCard(app, c, i + 1, list, if (i == 0) Modifier.startHere() else Modifier) }; if (list.isEmpty()) item { NothingHere("No channels here.", Icons.guide) } }
+            LazyVerticalGrid(GridCells.Adaptive(330.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (phone) 12.dp else side, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { gridItemsIndexed(list, { _, c -> c.key }) { i, c -> PhoneGuideCard(app, c, i + 1, list, if (i == 0) Modifier.startHere() else Modifier) }; if (list.isEmpty()) item { if (Kind.LIVE in app.missing) DidNotCome(app, Kind.LIVE) else NothingHere("No channels here.", Icons.guide) } }
         }
         return
     }
@@ -190,7 +190,7 @@ fun GuidePage(app: AppModel, modifier: Modifier) {
                         }
                     }
                 }
-                if (list.isEmpty()) item { NothingHere("No channels here.", Icons.guide) }
+                if (list.isEmpty()) item { if (Kind.LIVE in app.missing) DidNotCome(app, Kind.LIVE) else NothingHere("No channels here.", Icons.guide) }
             }
         }
     }

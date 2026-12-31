@@ -29,12 +29,27 @@ object Reminders {
         val id = o.getString("id")
         val at = o.optLong("at", 0)
         if (at <= System.currentTimeMillis() - 60_000) return
-        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        // not an exact alarm (that needs a special permission); Android may deliver it a little late in deep sleep
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, id, json))
+        kept(ctx).edit().putString(id, json).apply()   // Android forgets alarms when the device restarts
+        alarm(ctx, id, at, json)
     }
+    private fun kept(ctx: Context) = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+    private fun alarm(ctx: Context, id: String, at: Long, json: String) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = pending(ctx, id, json)
+        try { if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
+        catch (_: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
+    }
+    /** after the device has restarted: every reminder that is still to come */
+    fun restore(ctx: Context) {
+        val p = kept(ctx); val old = p.edit()
+        for ((id, json) in p.all) { val at = try { JSONObject(json.toString()).optLong("at", 0) } catch (_: Exception) { 0 }; if (at > System.currentTimeMillis() - 60_000) alarm(ctx, id, at, json.toString()) else old.remove(id) }
+        old.apply()
+    }
+    /** after signing out */
+    fun clear(ctx: Context) { for (id in kept(ctx).all.keys.toList()) cancel(ctx, id) }
 
     fun cancel(ctx: Context, id: String) {
+        kept(ctx).edit().remove(id).apply()
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         am.cancel(pending(ctx, id, null))
     }

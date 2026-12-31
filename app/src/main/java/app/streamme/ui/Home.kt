@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +63,19 @@ suspend fun extra(app: AppModel, card: TitleCard): Extra? {
         (i.str("releasedate").ifEmpty { i.str("release_date") }.ifEmpty { i.str("releaseDate") }).take(4), i.str("cast").ifEmpty { i.str("actors") }, i.str("director"), i.num("rating"), Tech.tags(i)).also { extras[card.key] = it }
 }
 
+/**
+ * On a TV the page moves so that what the remote is on is a third of the way down. Not while it's on something you can see
+ * with the page at its very top: then the page goes there, so the featured title isn't cut off.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class FromTheTop(val rows: BringIntoViewSpec, private val list: androidx.compose.foundation.lazy.LazyListState) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (list.firstVisibleItemIndex == 0) { val down = list.firstVisibleItemScrollOffset; if (offset + down + size <= containerSize) return -down.toFloat() }
+        return rows.calculateScrollDistance(offset, size, containerSize)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val lib = app.library ?: return; val mine = app.mine; val p = LocalPalette.current; val phone = LocalPhone.current; val layout = homeLayout(app)
@@ -74,7 +89,7 @@ fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val channels = remember(lib, mine) { (mine.list.filter { it.startsWith("live:") } + mine.history.values.filter { it.kind == "live" }.map { it.key }).mapNotNull { lib.channel(it) }.filter { !it.item.isHeading }.distinct().take(24) }
     val myList = remember(lib, mine) { mine.list.filter { !it.startsWith("live:") }.mapNotNull { lib.title(it) }.distinct().take(30) }
     val fresh = remember(lib) { (lib.newestMovies.take(30) + lib.newestSeries.take(30)).sortedByDescending { it.item.added }.take(36) }
-    val best = remember(lib) { (lib.movies + lib.series).filter { it.rating in 7.0..9.9 && it.versions.any { v -> v.logo.isNotEmpty() } }.sortedByDescending { it.item.added }.take(400).sortedByDescending { it.rating }.take(30) }
+    val best by produceState(emptyList<TitleCard>(), lib) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { (lib.movies.asSequence() + lib.series.asSequence()).filter { it.rating in 7.0..9.9 && it.versions.any { v -> v.logo.isNotEmpty() } }.sortedByDescending { it.item.added }.take(400).sortedByDescending { it.rating }.take(30).toList() } }
     // worked out in the background: they look through the whole library
     val found by produceState<Found?>(null, app.catalog, mine.history.keys.firstOrNull { !it.startsWith("live:") }, app.learner.learned / 8) { val cat = app.catalog; if (cat != null) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { find(cat, mine) }; Bench.mark("home-rows") } }
     val cats = remember(lib) { val m = lib.categories[Kind.MOVIE].orEmpty().map { Kind.MOVIE to it }; val s = lib.categories[Kind.SERIES].orEmpty().map { Kind.SERIES to it }
@@ -86,7 +101,8 @@ fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     if (app.tv) LaunchedEffect(Unit) { list.scrollToItem(0) }   // coming back Home starts at the top, where the remote starts
     Box(Modifier.fillMaxSize()) {
         if (follow) Crossfade(behind, animationSpec = tween(500), label = "behind") { c -> if (c != null) Box(Modifier.fillMaxSize()) { Picture(c.pick { it.backdrop }.ifEmpty { extras[c.key]?.backdrop?.ifEmpty { null } ?: c.pick { it.logo } }, 780, Modifier.fillMaxSize(), alpha = .28f); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, p.bg)))) } }
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 50.dp)) {
+        val usual = LocalBringIntoViewSpec.current; val spec = remember(usual, list) { if (app.tv) FromTheTop(usual, list) else usual }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 50.dp)) {
             if (heroes.isNotEmpty()) item("hero") { Hero(app, heroes, Modifier.fillParentMaxHeight(if (phone) .74f else .84f)) } else item("top") { Spacer(Modifier.statusBarsPadding().height(top + 8.dp)) }
             item("notes") { Notes(app) }
             for (id in layout.order) if (id !in layout.off) when (id) {
@@ -105,7 +121,7 @@ fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
             }
             if (lib.movies.isEmpty() && lib.series.isEmpty()) row("Live channels", Icons.tv, { app.go(Page.LIVE) }) { val l = lib.channels.filter { !it.item.isHeading }.take(30); items(l, { "l" + it.key }) { NowCard(it, list = l) } }
             item("end") { Row(Modifier.fillMaxWidth().padding(top = 26.dp), Arrangement.Center) { if (app.has("surprise")) { Btn("Surprise me", icon = Icons.spark, small = true, look = Look.GHOST) { app.surprise(lib.movies + lib.series) }; Spacer(Modifier.width(10.dp)) }; Btn("Customize Home", icon = Icons.gear, small = true, look = Look.GHOST) { app.open(Overlay.HomeRows) } } }
-        }
+        } }
     }
 }
 
@@ -128,12 +144,13 @@ fun LazyListScope.row(title: String, icon: ImageVector, more: (() -> Unit)? = nu
             Icon(icon, tint = p.accent); Label(title, Modifier.weight(1f, false), 19.sp, weight = FontWeight.Bold, lines = 1); if (more != null && !LocalTv.current) Icon(Icons.chevR, tint = p.muted, size = 17.dp)
         }
         val tv = LocalTv.current
+        val spec = LocalBringIntoViewSpec.current
         // Right on the last card stays there, instead of jumping to something above
-        LazyRow(Modifier.fillMaxWidth().focusRestorer().focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }.focusGroup(), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides ((spec as? FromTheTop)?.rows ?: spec)) { LazyRow(Modifier.fillMaxWidth().focusRestorer().focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }.focusGroup(), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             cards()
             // with a remote the row's title can't be pressed, so the way to all of it is the last card
             if (more != null && tv) item("all") { Column(Modifier.padding(vertical = 3.dp).press(12.dp, onClick = more).background(p.surface).size(104.dp, 78.dp), Arrangement.Center, Alignment.CenterHorizontally) { Icon(Icons.chevR, tint = p.accent, size = 24.dp); Label("See all", size = 14.sp, weight = FontWeight.SemiBold) } }
-        }
+        } }
     }
 }
 

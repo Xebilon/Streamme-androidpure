@@ -17,6 +17,7 @@ object Playlist {
         val input = if (source is BufferedReader) source else BufferedReader(source, 64 * 1024)
         val channels = ArrayList<Channel>(); val movies = ArrayList<Title>(); val shows = LinkedHashMap<String, Show>()
         val groups = Kind.entries.associateWith { LinkedHashSet<String>() }
+        val ids = HashSet<String>()
         var name = ""; var logo = ""; var group = ""; var waiting = false; var n = 0; var started = false
 
         while (true) {
@@ -38,7 +39,9 @@ object Playlist {
             waiting = false; n++
             val path = line.substringBefore('?').substringBefore('#')
             val ext = Text.extOf(path)
-            val id = FILE_EXT.replace(path.substringAfterLast('/'), "").ifEmpty { "x$n" }
+            // usually the number at the end. In some playlists every address ends the same ("/index.m3u8"): then the whole address
+            val last = FILE_EXT.replace(path.substringAfterLast('/'), "")
+            val id = if (last.any { it in '0'..'9' } && ids.add(last)) last else ("u" + Text.hash64(line)).also { ids.add(it) }
             when {
                 path.contains("/movie/", true) -> {
                     groups.getValue(Kind.MOVIE).add(group)

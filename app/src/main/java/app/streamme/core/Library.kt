@@ -86,13 +86,15 @@ class Library private constructor(
             val live = raw.channels.sortedBy { it.number }
             val families = LinkedHashMap<String, MutableList<Channel>>()
             for (c in live) if (c.tidy.base.isNotEmpty()) families.getOrPut(c.tidy.base) { ArrayList(2) }.add(c)
-            val channels = channelCards(live.filter(::shown), rules)
+            // a provider can put the same channel in several categories: each category shows it, "all" shows it once
+            val everyChannel = channelCards(live.filter(::shown), rules)
+            val channels = everyChannel.distinctBy { it.key }
 
             val titleCards = HashMap<String, TitleCard>()
             val titlesIn = HashMap<String, LinkedHashSet<TitleCard>>()
             fun titles(all: List<Title>): List<TitleCard> {
                 val list = all.filter { shown(it) && !(rules.hideAdult && it.adult) }
-                val cards = titleCards(list, rules, items)
+                val cards = titleCards(list.distinctBy { it.key }, rules, items)
                 for (card in cards) for (v in card.versions) titleCards[v.key] = card
                 // a category shows a title once, in the provider's order, whichever of its versions is there
                 for (t in list) titleCards[t.key]?.let { titlesIn.getOrPut(t.kind.id + ":" + t.cat) { LinkedHashSet() }.add(it) }
@@ -102,7 +104,8 @@ class Library private constructor(
             val movies = titles(raw.movies); val series = titles(raw.series)
 
             val channelByKey = HashMap<String, ChannelCard>(); val channelsIn = HashMap<String, MutableList<ChannelCard>>()
-            for (card in channels) { for (v in card.versions) channelByKey[v.key] = card; channelsIn.getOrPut(card.item.cat) { ArrayList() }.add(card) }
+            for (card in everyChannel) { for (v in card.versions) channelByKey.getOrPut(v.key) { card }; channelsIn.getOrPut(card.item.cat) { ArrayList() }.add(card) }
+            for (e in channelsIn) e.setValue(e.value.distinctBy { it.key }.toMutableList())
 
             val used = mapOf(Kind.LIVE to channelsIn.keys, Kind.MOVIE to titlesIn.keys.mapNotNull { it.removePrefixOrNull("movie:") }.toSet(), Kind.SERIES to titlesIn.keys.mapNotNull { it.removePrefixOrNull("series:") }.toSet())
             val categories = Kind.entries.associateWith { k ->
@@ -207,7 +210,7 @@ class Library private constructor(
         private fun channelCards(list: List<Channel>, rules: Rules): List<ChannelCard> {
             if (rules.channelVersions == "off") return list.filter { it.source == 1 }.map { ChannelCard(it, listOf(it), "") }
             val fam = LinkedHashMap<String, MutableList<Channel>>()
-            for (c in list) if (c.tidy.base.isNotEmpty() && !c.isHeading) fam.getOrPut(c.cat + "|" + c.tidy.base) { ArrayList(2) }.add(c)
+            for (c in list) if (c.tidy.base.isNotEmpty() && !c.isHeading) fam.getOrPut(c.cat + "|" + c.tidy.base) { ArrayList(2) }.let { l -> if (l.none { it.id == c.id }) l.add(c) }
             val first = HashMap<Channel, ChannelCard>()
             for ((key, l) in fam) {
                 var v: List<Channel> = l
@@ -242,21 +245,25 @@ object Backup {
         return (code?.let { COUNTRY[it.uppercase()] ?: it.lowercase() } ?: "") + ":" + rest.replace(" ", "")
     }
 
-    fun join(main: RawLibrary, channels: List<Channel>, movies: List<Title>): RawLibrary {
-        val live = HashMap<String, Channel>()
-        for (c in main.channels) if (!c.isHeading) live.getOrPut(channelKey(c)) { c }
-        val films = HashMap<String, Title>()
-        for (f in main.movies) {
-            if (f.tmdb.isNotEmpty()) films.getOrPut("t" + f.tmdb) { f }
+    /** Remembers what the first provider has, one item at a time, and then finds the second provider's versions of it. */
+    class Joiner {
+        private class Place(val cat: String, val number: Int, val base: String)
+        private val live = HashMap<String, Place>(); private val films = HashMap<String, String>()
+        fun has(c: Channel) { if (!c.isHeading) live.getOrPut(channelKey(c)) { Place(c.cat, c.number, c.tidy.base) } }
+        fun has(f: Title) {
+            if (f.tmdb.isNotEmpty()) films.getOrPut("t" + f.tmdb) { f.cat }
             val n = "n" + Text.titleKey(f.name) + "|"
-            films.getOrPut(n + f.year) { f }; films.getOrPut(n) { f }
+            films.getOrPut(n + f.year) { f.cat }; films.getOrPut(n) { f.cat }
         }
-        val moreLive = channels.mapNotNull { b -> live[channelKey(b)]?.let { a ->
-            Channel(b.id, b.name, b.logo, a.cat, a.number, b.url, b.catchUp, b.catchUpDays, b.epgId, 2, ChannelName(a.tidy.base, b.tidy.picture, b.tidy.hevc)) } }
-        val moreFilms = movies.mapNotNull { b ->
-            val a = (if (b.tmdb.isEmpty()) null else films["t" + b.tmdb]) ?: films["n" + Text.titleKey(b.name) + "|" + b.year]
-            a?.let { Title(Kind.MOVIE, b.id, b.fullName, b.logo, it.cat, b.ext, b.url, rating = b.rating, tmdb = b.tmdb, adult = b.adult, source = 2, parsed = b.tidy) }
-        }
+        fun version(b: Channel): Channel? = live[channelKey(b)]?.let { a ->
+            Channel(b.id, b.name, b.logo, a.cat, a.number, b.url, b.catchUp, b.catchUpDays, b.epgId, 2, ChannelName(a.base, b.tidy.picture, b.tidy.hevc)) }
+        fun version(b: Title): Title? = ((if (b.tmdb.isEmpty()) null else films["t" + b.tmdb]) ?: films["n" + Text.titleKey(b.name) + "|" + b.year])?.let { cat ->
+            Title(Kind.MOVIE, b.id, b.fullName, b.logo, cat, b.ext, b.url, rating = b.rating, tmdb = b.tmdb, adult = b.adult, source = 2, parsed = b.tidy) }
+    }
+
+    fun join(main: RawLibrary, channels: List<Channel>, movies: List<Title>): RawLibrary {
+        val j = Joiner(); main.channels.forEach(j::has); main.movies.forEach(j::has)
+        val moreLive = channels.mapNotNull(j::version); val moreFilms = movies.mapNotNull(j::version)
         return RawLibrary(main.fromPlaylist, main.savedAt, main.categories, main.channels + moreLive, main.movies + moreFilms, main.series)
     }
 }

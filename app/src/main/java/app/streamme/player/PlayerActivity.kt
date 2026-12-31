@@ -185,6 +185,8 @@ class PlayerActivity : ComponentActivity(), EngineListener {
     private var segs: Intro.Segs? = null
     private var creditsDone = false
     private var pausedLiveAt = 0L
+    private var shiftAgainAt = 0L
+    private fun pos0() = engine?.position?.coerceAtLeast(0) ?: 0L
     private var shiftMode = false           // carrying on from a pause (or back 30 s) through catch-up
     private var faded = false
     /** Play on your TV: the TV this phone was paired with (from Settings) */
@@ -365,7 +367,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
             parse(payload ?: "")
         } catch (e: Exception) {
             Toast.makeText(this, "Couldn't start playback", Toast.LENGTH_LONG).show(); return false
-        }
+        } finally { chanAdapter.notifyDataSetChanged() }   // the list on the screen must know at once that there are other channels now
         return items.isNotEmpty()
     }
 
@@ -756,7 +758,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         override fun run() {
             ui.postDelayed(this, 1000)
             val it = items.getOrNull(index) ?: return
-            if (!started || attemptAt == 0L || !canSwitch(it) || errorPanel.isVisible) return
+            if (!started || attemptAt == 0L || errorPanel.isVisible || !canSwitch(it) && !(isLive && gotPicture)) return   // (a live channel with one version connects again when it freezes)
             val now = SystemClock.elapsedRealtime()
             val (startW, frzW) = verWaits()
             if (!gotPicture) {
@@ -766,7 +768,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
             if (buffering && freezeSince == 0L) freezeSince = now
             if (freezeSince > 0 && now - freezeSince > frzW) {
                 freezeSince = 0
-                if (!reconnected) { reconnected = true; flashBanner("Reconnecting…"); play(if (isLive) 0L else currentPos()) }
+                if (!reconnected || !canSwitch(it)) { reconnected = true; flashBanner("Reconnecting…"); play(if (isLive) 0L else currentPos()) }
                 else switchVersion("freeze")
             } else if (reconnected && goodSince > 0 && now - goodSince > 30_000) reconnected = false
         }
@@ -813,9 +815,9 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         val it = items.getOrNull(index)
         if (e.isPlaying) {
             e.pause()
-            if (canPauseLive(it)) { pausedLiveAt = System.currentTimeMillis(); flashBanner("Paused · Play carries on from here") }
+            if (canPauseLive(it)) { pausedLiveAt = Epg.now(); flashBanner("Paused · Play carries on from here") }
             if (!inPip) showControls(true)
-        } else if (pausedLiveAt > 0 && canPauseLive(it) && System.currentTimeMillis() - pausedLiveAt > 4000) {
+        } else if (pausedLiveAt > 0 && canPauseLive(it) && Epg.now() - pausedLiveAt > 4000) {
             val at = pausedLiveAt; pausedLiveAt = 0; timeshiftFrom(at, "Paused at")
         } else { pausedLiveAt = 0; e.play() }
     }
@@ -856,7 +858,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
 
     private fun seekBy(delta: Long) {
         if (tlOn()) { tlStep(if (delta < 0) -maxOf(30_000L, -delta) else maxOf(30_000L, delta)); return }
-        if (isLive && !replay) { if (delta < 0 && canPauseLive(items.getOrNull(index))) { flashBanner("Back about 30 seconds"); timeshiftFrom(System.currentTimeMillis() - 30_000, "From") }; return }
+        if (isLive && !replay) { if (delta < 0 && canPauseLive(items.getOrNull(index))) { flashBanner("Back about 30 seconds"); timeshiftFrom(Epg.now() - 30_000, "From") }; return }
         if (isLive && replay && engine?.duration?.let { d -> d <= 0 } == true) return
         val e = engine ?: return
         val d = e.duration
@@ -921,6 +923,10 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         }
         // the other stream format (.m3u8 / .ts) for live channels
         // carrying on from a pause didn't work (the provider's catch-up may not have the last minutes yet): back to live
+        if (shiftMode && replay && wasPlaying && tlAt > 0 && SystemClock.elapsedRealtime() - shiftAgainAt > 20_000) {   // it was playing: go on from the same place
+            shiftAgainAt = SystemClock.elapsedRealtime(); flashBanner("Reconnecting…"); val at = tlAt + pos0()
+            ui.postDelayed({ if (shiftMode && replay) timeshiftFrom(at, "From") }, 1500); return
+        }
         if (shiftMode && replay) { shiftMode = false; flashBanner("Couldn't carry on from there — back to live"); startItem(index, resume = true); return }
         // a clear error: the next version at once (a quick refusal first tries this version's other format)
         val quickAlt = !decode && !replay && attemptAt > 0 && SystemClock.elapsedRealtime() - attemptAt < 2500 && urlIdx < curUrls().lastIndex

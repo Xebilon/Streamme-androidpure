@@ -36,6 +36,16 @@ class TvLink(private val app: AppModel) {
         }
     }
 
+    companion object {
+        /** "192.168.1.20:8790" and the like: an address inside a home network, never one on the internet */
+        fun atHome(address: String): Boolean {
+            val host = address.trim().substringAfter("://").substringBefore('/').substringBefore(':')
+            val n = host.split('.').map { it.toIntOrNull() ?: -1 }
+            if (n.size != 4 || n.any { it !in 0..255 } || host.any { it !in '0'..'9' && it != '.' }) return false
+            return n[0] == 10 || n[0] == 192 && n[1] == 168 || n[0] == 172 && n[1] in 16..31 || n[0] == 169 && n[1] == 254
+        }
+    }
+
     /* ---------- the phone ---------- */
     val target: Tv? get() { app.changes; return if (app.tv || !app.has("playOnTv")) null else read() }
     private fun read(): Tv? = (app.store["tvTarget"] as? Map<*, *>)?.takeIf { it.str("host").isNotEmpty() }?.let { Tv(it.str("name"), it.str("host"), it.int("port"), it.str("token")) }

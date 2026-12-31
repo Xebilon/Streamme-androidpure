@@ -145,6 +145,18 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
     /* ---------- the parental PIN ---------- */
     val hasPin: Boolean get() = store[shared("pin")] != null
     fun checkPin(p: String) = store[shared("pin")] == pinHash(p)
+    /** checks a typed PIN; after five wrong ones there is a wait, longer each time */
+    fun tryPin(p: String): Boolean {
+        if (pinWait() > 0) return false
+        val right = checkPin(p); val n = if (right) 0 else store[shared("pintries")].asMap().int("n") + 1
+        store[shared("pintries")] = if (right) null else mapOf("n" to n, "t" to now()); return right
+    }
+    /** how long until the next try, in milliseconds */
+    fun pinWait(): Long {
+        val m = store[shared("pintries")].asMap(); val n = m.int("n"); if (n < 5) return 0
+        val wait = if (n % 5 != 0) 0L else when (n) { 5 -> 60_000L; 10 -> 5 * 60_000L; else -> 30 * 60_000L }
+        return (m.long("t") + wait - now()).coerceIn(0, wait)
+    }
     fun setPin(p: String?) { store[shared("pin")] = p?.let(::pinHash) }
     private fun pinHash(p: String) = "h" + Text.hash36("reelbox-pin:$p") + Text.hash36("$p:reelbox")
 
@@ -168,9 +180,11 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
     }
 
     /* ---------- backups: the same file the older app makes ---------- */
-    fun backup(account: Account, date: String): String {
+    fun backup(account: Account, date: String, passwords: Boolean = false): String {
         val mark = ":$accountId"
         val data = store.all().filter { (k, _) -> !k.startsWith("login") && (k in GENERAL || mark in k) }.mapKeys { it.key.replace(mark, ":{acct}") }
+            // the second provider's password isn't written into a file
+            .mapValues { (k, v) -> if (k.startsWith("prov2:") && v is Map<*, *> && !passwords) v - "pass" else v } - setOf("pintries:{acct}", "missing:{acct}")
         return Json.write(mapOf("app" to "StreamMe", "v" to 1L, "date" to date, "server" to account.server, "user" to account.user, "data" to data))
     }
     /** How many things were restored; null when it isn't a StreamMe backup. */
@@ -178,7 +192,9 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
         val b = Json.parseOrNull(text).asMap(); val data = b["data"] as? Map<*, *>
         if (b.str("app") != "StreamMe" || data == null) return null
         val ok = data.entries.associate { it.key.toString() to it.value }.filterKeys { it in GENERAL || ":{acct}" in it }
-        store.setAll(ok.mapKeys { it.key.replace(":{acct}", ":$accountId") })
+        val p2 = "prov2:{acct}"; val had = store[shared("prov2")].asMap(); val comes = ok[p2] as? Map<*, *>
+        val same = comes != null && !comes.has("pass") && comes.str("server") == had.str("server") && comes.str("user") == had.str("user") && had.has("pass")
+        store.setAll((if (same) ok + (p2 to comes!! + ("pass" to had["pass"])) else ok).mapKeys { it.key.replace(":{acct}", ":$accountId") })
         profile = store[shared("profile")] as? String ?: "main"
         return ok.size
     }
