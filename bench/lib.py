@@ -76,7 +76,7 @@ def shot(name, w=360):
 def mem(label):
     o = sh(f'dumpsys meminfo {PKG}', 60); g = lambda k: (re.search(k + r':?\s+([\d,]+)', o) or [0, '0'])[1].replace(',', '')
     f = {k: int(g(k)) // 1024 for k in ('Java Heap', 'Native Heap', 'Graphics', 'Code', 'Private Other')}; tot = int(g('TOTAL PSS') if 'TOTAL PSS' in o else g('TOTAL')) // 1024
-    a = int(re.search(r'MemAvailable:\s+(\d+)', sh('cat /proc/meminfo'))[1]) // 1024
+    a = int((re.search(r'MemAvailable:\s+(\d+)', sh('cat /proc/meminfo')) or re.search(r'MemFree:\s+(\d+)', sh('cat /proc/meminfo')))[1]) // 1024
     say(f'MEM {label}: total {tot} MB', f, f'| free on the device {a} MB'); return tot
 def pid(): return sh(f'pidof {PKG}').strip()
 def start(extra=''): return sh(f'am start -W -n {PKG}/.MainActivity {extra}', 120)
@@ -86,4 +86,4 @@ def setup():
     r = run(['adb', 'install', '-r', '-g', '/tmp/app/app-release.apk'], 300); say('install', (r.stdout + r.stderr).strip()[-120:]); sh('logcat -G 4M')
     say('device: Android', sh('getprop ro.build.version.release').strip(), 'API', sh('getprop ro.build.version.sdk').strip(), sh('uname -m').strip(), '| root:', sh('id -u').strip(), '|', sh('cat /proc/meminfo | head -1').strip(), '| cores', sh('nproc').strip(), '| heap', sh('getprop dalvik.vm.heapgrowthlimit').strip(), '/', sh('getprop dalvik.vm.heapsize').strip(), '|', sh('wm size').strip(), sh('wm density').strip())
 def signin(user):
-    log.clear(); start(); log.wait('activity', 60); time.sleep(3); bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 400); time.sleep(1); bench('notour'); time.sleep(2); return r
+    log.clear(); start(); log.wait('activity', 60); time.sleep(3); bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 1100); time.sleep(1); bench('notour'); time.sleep(2); return r

@@ -17,7 +17,7 @@ def since(t): return [y for a, y in log.marks() if a >= t - 300]
 def when(t): return [f'{(a - t) / 1000:.1f}s {y[:80]}' for a, y in log.marks() if a >= t - 300]
 def home(): bench('closeall'); time.sleep(.6)
 def leave():
-    for _ in range(3):
+    for _ in range(4):
         if 'PlayerActivity' in top(): key(4, wait=1.2)
     home()
 def top(): return sh('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" | head -2')
@@ -63,6 +63,9 @@ def part_a():
     def _(t): bench('query|matroshka'); time.sleep(3); x = texts(); home(); return any('Matroska' in y for y in x) or x[:12]
     @test('film page')
     def _(t): bench('open|movie:2'); time.sleep(3); x = texts(); shot('film'); home(); return any('Two strangers' in y for y in x) and any('Matroska' in y for y in x) or x[:20]
+    @test('the very first film in VLC')
+    def _(t):
+        t, r = play('movie:3', 120); time.sleep(2); x = when(t); say('   ', x); l = [y for y in adb('logcat', '-d', '-v', 'time').splitlines() if re.search(r'VLC|libvlc|vout|aaudio|AudioTrack|CCodec', y)]; say('   log:', len(l), l[:10], '.....', l[-12:]); shot('first-vlc'); leave(); return bool(r and 'playing' in r[1] and r[0] - t < 15000) or x
     for k, n in ((1, 'mp4'), (2, 'mkv with two sound tracks and subtitles'), (3, 'avi (VLC)'), (4, 'hevc mkv'), (7, 'Dolby Digital Plus 5.1'), (8, 'flv (VLC)')):
         @test('play ' + n)
         def _(t, k=k):
@@ -72,7 +75,7 @@ def part_a():
         adb('logcat', '-b', 'main', '-c'); t = uptime(); play('movie:3', 60); time.sleep(20); x = when(t); say('   ', x); l = [y for y in adb('logcat', '-d', '-v', 'brief').splitlines() if re.search('VLC|vlc|MediaCodec|c2', y)]; say('   vlc says:', l[:6], '...', l[-14:]); say('   requests:', [y for y in ctl(n=60)['log'] if '/movie/' in y[1]][-14:]); shot('avi'); leave(); return any('playing' in y for y in x)
     @test('avi with ExoPlayer')
     def _(t):
-        t, r = play('movie:3', 6); press('btnMore'); shot('options'); key(*([20] * 7), wait=.1); key(66, wait=8); x = when(t); say('   ', x); shot('other-engine'); leave(); return True
+        t, r = play('movie:3', 6); press('btnMore'); shot('options'); key(*([20] * 8), wait=.15); key(66, wait=8); x = when(t); say('   ', x); shot('other-engine'); leave(); return True
     @test('choose sound')
     def _(t): play('movie:2'); time.sleep(3); press('btnAudio'); shot('audio'); key(20, 20, 66, wait=.6); time.sleep(3); p = prefs('player'); say('   ', p[-200:]); shot('audio-after'); return 'sv' in p or 'swe' in p or p[-200:]
     @test('choose subtitles')
@@ -116,8 +119,8 @@ def part_b():
     signin('small')
     @test('record a live channel, and stop it')
     def _(t):
-        bench('feat|record|1'); bench('open|live:2'); time.sleep(1); leave(); bench('page|LIVE'); time.sleep(3)
-        n = find('Test Two'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900') if not TV else None; time.sleep(3); x = texts(); say('   ', x[:14]); r = tap('^Record'); time.sleep(12); shot('recording'); p = prefs('recordings'); say('   ', p[-500:]); f = sh('find /sdcard/Android/data/app.streamme /data/media/0/Android/data/app.streamme -name "*.ts" -size +100k 2>/dev/null'); home(); return 'recording' in p and '.ts' in f or p[-300:]
+        bench('feat|record|1'); bench('page|LIVE'); time.sleep(3)
+        n = find('Radio Only'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900') if not TV else None; time.sleep(3); x = texts(); say('   ', x[:14]); r = tap('^Record'); time.sleep(12); shot('recording'); p = prefs('recordings'); say('   ', p[-500:]); f = sh('find /sdcard/Android/data/app.streamme /data/media/0/Android/data/app.streamme -name "*.ts" -size +100k 2>/dev/null'); home(); time.sleep(12); return 'recording' in p and '.ts' in f or p[-300:]
     @test('recording goes on after a restart of the device')
     def _(t):
         adb('reboot'); time.sleep(20); adb('wait-for-device', t=200)
@@ -134,7 +137,7 @@ def part_b():
     @test('multi-view')
     def _(t):
         bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(3); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); r = tap('^Multi-view'); time.sleep(4); a = sh('dumpsys activity activities | grep -c MultiView'); shot('multi'); say('   on screen:', texts()[:8])
-        for i in range(3): tap('Add a channel', 1.5); tap(f'Test Hevc|Channel 1[{i}]', 3)
+        for i, w in enumerate((22, 20, 21)): key(w, wait=.6); key(23, wait=1.5); key(*([20] * (2 + i)), wait=.2); key(66, wait=3)
         time.sleep(4); shot('multi4', 640); mem('multi-view'); key(4); time.sleep(1); leave(); return int(a or 0) > 0
     @test('small window (picture in picture)')
     def _(t):
@@ -178,5 +181,31 @@ def part_c():
         sh(f'pm clear {PKG}'); signin('small'); time.sleep(5); ctl(down=1, clear=1); bench('age|99999999'); time.sleep(150); n = ctl(n=200)['log']; ctl(down=0); a = [x for x in n if 'action' not in x[1] and 'player_api' in x[1]]; say('   requests in 150 s:', len(n), 'sign-in checks:', len(a), [x[0] for x in a][:8]); return len(a) <= 2 or f'{len(a)} tries in 150 s'
     @test('looking up film details: how many requests')
     def _(t): sh(f'pm clear {PKG}'); signin('small'); time.sleep(25); ctl(clear=1); time.sleep(60); n = ctl(n=500)['log']; a = [x for x in n if 'get_vod_info' in x[1]]; say('   film lookups in 60 s:', len(a)); return True
-{'a': part_a, 'b': part_b, 'c': part_c}[PART]()
+def part_d():
+    signin('small'); W, H = map(int, re.findall(r'\d+', sh('wm size').split(':')[-1])[:2])
+    @test('every page of Settings opens')
+    def _(t):
+        for i, n in enumerate(('Player, picture', 'Live TV and guide', 'Films and series', 'Home and search', 'Downloads and data', 'Profiles and parental', 'Features', 'App')):
+            home(); key(4) if False else None; tap('Settings', 1.5); tap(n, 1.2); a = texts(); [swipe_up(W, H) for _ in range(4)]; b = texts(); say('   ', n, len(a), len(b), b[-3:])
+            if check_crash(n): return n
+        home(); return True
+    @test('a guide of your own (XMLTV)')
+    def _(t):
+        bench('feat|xmltv|1'); home(); bench('ownguide|' + HOST + '/guide.xml.gz'); r = log.wait('ownguide', 90, t); say('   ', r); return bool(r and 'failed=0' in r[1]) or r
+    @test('a second provider')
+    def _(t):
+        bench('feat|prov2|1'); bench('second|' + HOST.replace('10.0.2.2', '10.0.2.2') + '|medium|pass'); r = log.wait('second ', 60, t); say('   ', r); r2 = log.wait('refreshed|home-shown', 60, r[0] if r else t); bench('state'); time.sleep(1); say('   ', since(t)[-3:]); return bool(r and 'ok' in r[1]) or r
+    @test('backup and bring back')
+    def _(t): bench('backup'); r = log.wait('backup ', 20, t); say('   ', r); return bool(r and 'restored=' in r[1] and 'null' not in r[1])
+    @test('Ask StreamMe')
+    def _(t): bench('ask|something funny from the 90s'); time.sleep(4); r = log.wait('ask ', 10, t); say('   ', r); return bool(r)
+    @test('kids profile and PIN')
+    def _(t):
+        bench('kids'); r = log.wait('kids ', 30, t); time.sleep(3); shot('kids'); x = texts(); say('   ', r, x[:12]); return bool(r and 'adult=0' in r[1]) or r
+    for seed in (1, 2, 3):
+        @test(f'4,000 random presses, round {seed}')
+        def _(t):
+            stop(); start(); time.sleep(6); o = sh(f'monkey -p {PKG} -s {seed} --throttle 60 --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 2 -v 4000 2>&1 | grep -vE "Sending|Sleeping|:Switch|Allowing|Rejecting|activity" | tail -12', 700); say('   ', o.strip()[-700:]); e = sh(f'dumpsys activity exit-info {PKG} | grep -E "reason=" | head -5'); say('   ', e); return 'aborted' not in o.lower() and 'ANR' not in o or o[-500:]
+def swipe_up(W, H): sh(f'input swipe {W * 3 // 4} {H * 3 // 4} {W * 3 // 4} {H // 5} 200'); time.sleep(.3)
+{'a': part_a, 'b': part_b, 'c': part_c, 'd': part_d}[PART]()
 print('JSON', json.dumps({'name': E.get('NAME'), 'tests': [(a, b, str(c)[:200]) for a, b, c, d in OK]}), flush=True); say(sum(x[1] for x in OK), 'of', len(OK), 'passed')

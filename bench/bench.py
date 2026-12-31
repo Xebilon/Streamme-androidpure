@@ -22,6 +22,10 @@ def frames(name, f): bench('frames0'); time.sleep(.5); f(); time.sleep(1); bench
 def move(down, n):   # a remote held down, or a thumb
     if TV: sh('; '.join([f'input keyevent {20 if down else 19}'] * n), 120)
     else: swipe(max(3, n // 3), down)
+def again():
+    time.sleep(3); stop(); time.sleep(1); log.clear(); t = uptime(); start(); log.wait('home-shown', 150, t); m = [(y, x) for y, x in log.marks() if y >= t]; q = {x.split(' ')[0]: (y, x) for y, x in reversed(m)}
+    if 'activity' not in q: return None
+    p = q['activity'][0] - max(0, int(q['activity'][1].split('=')[1])); return {k: q[k][0] - p for k in ('activity', 'cache-read', 'built', 'home-shown') if k in q}
 setup(); sh('settings put global development_settings_enabled 1')
 adb('push', '/tmp/native/.', '/data/local/tmp/'); sh('chmod 755 /data/local/tmp/coremark /data/local/tmp/hog')
 if HEAP:
@@ -49,8 +53,7 @@ for u in USERS:
     # opening it again
     a = []
     for i in range(5):
-        time.sleep(2); stop(); log.clear(); start(); r = log.wait('home-shown', 120); q = {x.split(' ')[0]: (t, x) for t, x in reversed(log.marks())}
-        if r and 'activity' in q: p = q['activity'][0] - int(q['activity'][1].split('=')[1]); a.append({k: q[k][0] - p for k in ('activity', 'cache-read', 'built', 'home-shown') if k in q})
+        a.append(again())
     rec(u + ' open again ms', a); check_crash('open again')
     bench('notour'); time.sleep(12); rec(u + ' memory at home MB', mem('home'))
     if TV: key(20, 20)
@@ -77,6 +80,12 @@ for u in USERS:
         r = go('movie:5', 60); rec('film of 40 Mbit/s ms', r[0])
         for i in range(4): time.sleep(12); say(mem('big film'))
         say([y for _, y in log.marks()][-6:]); check_crash('big film'); say('still running:', bool(pid())); key(4); key(4); time.sleep(3)
-    log.clear(); bench('gc'); time.sleep(3); t = uptime(); bench('refresh'); r = log.wait('refreshed', 300, t - 200); rec(u + ' update of the library ms', r[0] - t if r else None); say([y for _, y in log.marks() if 'heap' in y]); check_crash('refresh')
+    log.clear(); bench('gc'); time.sleep(3); t = uptime(); bench('refresh'); r = log.wait('refreshed', 300, t - 200); rec(u + ' update of the library ms', r[0] - t if r else None); say('still running:', bool(pid())); say([y for _, y in log.marks() if 'heap' in y]); check_crash('refresh')
     say('killed by Android:', len(re.findall(r'(?i)kill.*app\.streamme|lowmemorykiller.*streamme', adb('logcat', '-d')))); stop()
+# the same after Android has turned the whole app into machine code (what a baseline profile does for the parts that matter)
+if E.get('COMPILE', '1') == '1':
+    say(sh(f'cmd package compile -m speed -f {PKG}', 900).strip()); rec(USERS[-1] + ' open again, compiled, ms', [again() for _ in range(4)]); bench('notour'); time.sleep(6)
+    frames('compiled live', lambda: (bench('page|LIVE'), time.sleep(3), move(True, 18), move(False, 9))); x = {}
+    for w in ('test', 'silent river', 'zzxqy'): t = uptime(); bench('query|' + w); r = log.wait('search ms', 60, t - 300); x[w] = int(r[1].split('=')[1]) if r else None; time.sleep(1)
+    rec('compiled search ms', x)
 print('JSON', json.dumps({'name': E.get('NAME'), 'res': RES}), flush=True)

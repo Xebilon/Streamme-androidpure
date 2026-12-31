@@ -37,7 +37,7 @@ jobs:
   device:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 140
     strategy:
       fail-fast: false
       matrix: { d: '${{ fromJson(needs.build.outputs.plan) }}' }
@@ -77,6 +77,6 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: timeout 4800 python3 -u bench/${{ matrix.d.run || 'bench' }}.py
+          script: timeout 7200 python3 -u bench/${{ matrix.d.run || 'bench' }}.py
       - if: always()
         run: tail -5 /tmp/prov.log

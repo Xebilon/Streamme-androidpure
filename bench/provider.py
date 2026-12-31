@@ -9,7 +9,7 @@ W1 = 'Silent Golden Broken Hidden Last First Dark Bright Frozen Burning Lost Lit
 W2 = 'River Mountain City Garden Night Summer Winter House Road Ocean Forest Island Kingdom Letter Promise Shadow Mirror Journey Station Bridge'.split()
 W3 = 'of Tomorrow|of the North|Returns|in Paris|and the Wolf|Forever|Part II|on Fire|at Dawn|Without End|of Glass|for Two|Rising|Down Under|by the Sea|'.split('|')
 CC = ['SE', 'NO', 'DK', 'FI', 'UK', 'US', 'DE', 'FR', 'ES', 'IT', 'PL', 'NL']
-SPECIAL = {1: 'SE: Test One HD', 2: 'SE: Test Two FHD', 3: 'SE: Dead First HD', 4: 'SE: Dead First FHD', 5: 'SE: Freeze HD', 6: 'SE: Slow Start HD', 7: 'SE: Hevc Ten HEVC', 8: 'SE: Big Rate 4K', 9: 'SE: Radio Only', 10: 'SE: No Such Channel'}
+SPECIAL = {1: 'SE: Test One HD', 2: 'SE: Test Two FHD', 3: 'SE: Dead First HD', 4: 'SE: Dead First FHD', 5: 'SE: Freeze HD', 6: 'SE: Slow Start HD', 7: 'SE: Hevc Ten HEVC', 8: 'SE: Big Rate 4K', 9: 'SE: Radio Only', 10: 'SE: No Such Channel', 11: 'SE: Plain Eleven HD'}
 FILMS = {1: ('Test Mp Four (2020)', 'mp4'), 2: ('Test Matroska (2021)', 'mkv'), 3: ('Test Avi (1999)', 'avi'), 4: ('Test New Codec (2022)', 'mkv'), 5: ('Test Big Rate (2023)', 'mkv'), 6: ('Test Dead (2010)', 'mp4'), 7: ('Test Dolby (2018)', 'mkv'), 8: ('Test Flv (2005)', 'flv')}
 def name(i): r = i * 2654435761 % 2**32; return f"{W1[r % 20]} {W2[r // 20 % 20]} {W3[r // 400 % 16]}".strip() + (f" {r // 6400 % 90 + 2}" if r % 5 == 0 else '')
 def base(h): return 'http://' + h.headers.get('Host', '10.0.2.2:%d' % PORT)
