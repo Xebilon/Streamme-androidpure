@@ -391,7 +391,7 @@ object VlcFonts {
 class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l: EngineListener, subScale: Float = 1f, subBg: String = "shadow", passthrough: Boolean = false, sound: Int = 0, languages: Array<String> = emptyArray()) : Engine {
     override val name = "VLC"
     private val main = Handler(Looper.getMainLooper())
-    private val vlc = LibVLC(ctx, arrayListOf("-vv", "--network-caching=2000", "--http-reconnect", "--audio-time-stretch",
+    private val vlc = LibVLC(ctx, arrayListOf("--network-caching=2000", "--http-reconnect", "--audio-time-stretch",
         "--sub-text-scale=${(subScale * 100).toInt()}") + (if (passthrough) listOf("--spdif") else Sound.vlcOptions(sound)) + when (subBg) {
             "box" -> listOf("--freetype-background-opacity=200", "--freetype-background-color=0")
             "none" -> listOf("--freetype-outline-thickness=2")
