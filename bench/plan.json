@@ -1,49 +1,19 @@
 [
  {
-  "name": "list-tv28",
-  "api": 28,
-  "run": "extra",
-  "part": "list",
-  "arch": "x86",
-  "target": "android-tv",
-  "profile": "tv_1080p",
-  "tv": "1"
- },
- {
-  "name": "list-35",
+  "name": "net-fast",
   "api": 35,
   "run": "extra",
-  "part": "list",
+  "part": "net",
   "vram": "4096M"
  },
  {
-  "name": "net-35",
-  "api": 35,
-  "run": "extra",
-  "part": "net"
- },
- {
-  "name": "low-1gb",
-  "api": 28,
-  "run": "extra",
-  "part": "low",
-  "core": 4700,
-  "ram": 1000,
-  "heap": "64m/256m",
-  "users": "large",
-  "arch": "x86",
-  "target": "android-tv",
-  "profile": "tv_1080p",
-  "tv": "1"
- },
- {
-  "name": "low-1gb-fast",
+  "name": "net-2gb",
   "api": 30,
   "run": "extra",
-  "part": "low",
-  "core": 0,
-  "ram": 1000,
-  "heap": "96m/256m",
-  "users": "large"
+  "part": "net",
+  "core": 7500,
+  "ram": 2000,
+  "heap": "192m/512m",
+  "vram": "2560M"
  }
 ]

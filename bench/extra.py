@@ -9,9 +9,9 @@ if P == 'list':
     for seed in range(11, 19):
         stop(); start(); time.sleep(6); o = sh(f'monkey -p {PKG} -s {seed} --throttle 40 --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 3 --pct-nav 25 --pct-majornav 20 -v 3000 2>&1 | grep -E "crash|ANR|Short Msg|Long Msg|Events injected" | tail -6', 400); say('seed', seed, o.strip()[:400], check_crash(f'seed {seed}'))
 if P == 'net':
-    setup(); say('--- the three lists without reading them'); u = f'{HOST}/player_api.php?username=large&password=pass&action='
-    sh(f'curl -s -o /dev/null "{u}get_vod_streams"', 200)
-    for i in range(2): say(sh(f'for a in get_live_streams get_vod_streams get_series; do curl -s -o /dev/null -w "$a %{{size_download}} bytes %{{time_total}} s\\n" "{u}$a" & done; wait', 200))
+    exec(open('bench/bench.py').read().split('time.sleep(5)\na = []; stop()')[0]); sh(f'cmd package compile -m speed -f {PKG}', 900); start(); time.sleep(6)
+    run(['curl', '-s', f'http://127.0.0.1:8099/player_api.php?username=large&password=pass&action=get_vod_streams']); run(['curl', '-s', f'http://127.0.0.1:8099/player_api.php?username=large&password=pass&action=get_series'])
+    bench(f'micro|{HOST}'); log.wait('micro done', 1500); [say(y) for _, y in log.marks() if 'micro' in y]
 if P == 'low':
     exec(open('bench/bench.py').read().split('time.sleep(5)\na = []; stop()')[0]); u = 'large'
     r = signin(u); say('signed in', r); time.sleep(20)

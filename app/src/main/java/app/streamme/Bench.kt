@@ -16,10 +16,14 @@ import android.util.Log
 import android.view.FrameMetrics
 import app.streamme.core.Ask
 import app.streamme.core.Names
+import app.streamme.core.JsonReader
 import app.streamme.core.Profile
+import app.streamme.core.Xtream
+import app.streamme.core.many
 import app.streamme.core.Trial
 import app.streamme.ui.Page
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** Only on the test branch: times in the log, and a few commands so a script can drive the app. */
@@ -60,6 +64,16 @@ object Bench {
                     "kids" -> { app.setPin("1234"); val k = Profile("kid1", "Kid", 3, true); app.save(app.profiles() + k); app.use(k); Handler(Looper.getMainLooper()).postDelayed({ val l = app.library!!; mark("kids channels=${l.channels.size} movies=${l.movies.size} adult=${(l.movies + l.series).count { Names.isAdultCategory(l.raw.categories[it.item.kind].orEmpty().firstOrNull { c -> c.id == it.item.cat }?.name ?: "") }}") }, 6000) }
                     "trial" -> { Trial.on = x[1] == "1"; mark("trial ${x[1]}") }
                     "playfew" -> { val l = app.library!!; l.channel(x[1])?.let { app.play(it, l.channels.filter { c -> !c.item.isHeading }.take(3)) } }
+                    "micro" -> app.scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                        val h = AndroidHttp(); val u = "${x[1]}/player_api.php?username=large&password=pass&action="; val l = listOf("get_live_streams", "get_vod_streams", "get_series")
+                        suspend fun all(read: (String, java.io.Reader) -> Int): String { val t = SystemClock.elapsedRealtime(); val n = l.map { a -> async { h.get(u + a) { r -> read(a, r) } } }.map { it.await() }; return "${SystemClock.elapsedRealtime() - t} ms $n" }
+                        for (round in 1..2) {
+                            mark("micro download-only " + all { _, r -> val b = CharArray(32768); var n = 0; while (true) { val k = r.read(b); if (k < 0) break; n += k }; n })
+                            mark("micro +json " + all { _, r -> var n = 0; JsonReader(r).array { n++ }; n })
+                            for (on in listOf(false, true)) { Trial.on = on; mark("micro +names trial=$on " + all { a, r -> val read: (Map<*, *>) -> Any? = when (a) { "get_live_streams" -> { m -> Xtream.channel(m) }; "get_vod_streams" -> { m -> Xtream.movie(m) }; else -> { m -> Xtream.series(m) } }
+                                if (on) many(r, read).size else { val o = ArrayList<Any>(); JsonReader(r).array { m -> read(m)?.let(o::add) }; o.size } }) }
+                        }
+                        mark("micro done") }
                     "gc" -> { Runtime.getRuntime().gc(); Handler(Looper.getMainLooper()).postDelayed({ heap("aftergc") }, 1500) }
                     "state" -> mark("state stage=${app.stage} page=${app.page} overlays=${app.overlays.map { it.javaClass.simpleName }} lib=${app.library?.let { "${it.channels.size}/${it.movies.size}/${it.series.size}" }} err=${app.signInError} updating=${app.updating}")
                 }
