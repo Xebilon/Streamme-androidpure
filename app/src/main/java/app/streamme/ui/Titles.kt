@@ -92,7 +92,7 @@ fun MyList(app: AppModel, modifier: Modifier) {
 }
 private fun LazyGridScope.section(title: String, l: List<TitleCard>, max: Int = 300) { if (l.isEmpty()) return
     wide("t$title") { Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Label(title, size = 18.sp, weight = FontWeight.Bold); Muted("%,d".format(l.size)) } }
-    items(l.take(max), { it.key }) { Poster(it) }; if (l.size > max) wide("m$title") { Muted("Showing the first $max. Keep typing to narrow it down.") } }
+    items(l.take(max), { it.key }) { Poster(it, if (title == "Movies" && it === l[0]) Modifier.startHere(LocalApp.current.page == Page.LIST) else Modifier) }; if (l.size > max) wide("m$title") { Muted("Showing the first $max. Keep typing to narrow it down.") } }
 private fun LazyGridScope.channels(title: String, l: List<ChannelCard>, max: Int = 120) { if (l.isEmpty()) return
     wide("t$title") { Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Label(title, size = 18.sp, weight = FontWeight.Bold); Muted("%,d".format(l.size)) } }
     items(l.take(max), { "c" + it.key }, { GridItemSpan(minOf(2, maxLineSpan)) }) { NowCard(it, Modifier.fillMaxWidth(), l) } }

@@ -77,9 +77,9 @@ abstract class Screens {
         fun key(vararg codes: Int) { for (k in codes) { a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); settle(300, 6) } }
         val down = KeyEvent.KEYCODE_DPAD_DOWN; val up = KeyEvent.KEYCODE_DPAD_UP; val left = KeyEvent.KEYCODE_DPAD_LEFT; val right = KeyEvent.KEYCODE_DPAD_RIGHT; val ok = KeyEvent.KEYCODE_DPAD_CENTER
         app.go(Page.LIST); settle(500); app.go(Page.HOME); settle(1500, 10); shot("20-remote-home")
-        key(down); shot("21-remote-down"); key(down, down); shot("22-remote-rows"); key(right, right, right); shot("23-remote-right")
-        key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); assertEquals("OK opens the title", 1, app.overlays.size); app.overlays.clear(); settle(400)
-        key(left, left, left, left); shot("24-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); assertEquals("the side menu", Page.LIVE, app.page); shot("25-remote-live")
+        key(down); shot("21-remote-down"); key(down, down); shot("22-remote-rows"); key(right, right, right); shot("23-remote-right"); key(left, left, left)
+        key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); assertEquals("OK opens the title", 1, app.overlays.size); app.overlays.clear(); settle(600, 10)
+        key(left, left); shot("24-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); assertEquals("the side menu", Page.LIVE, app.page); shot("25-remote-live")
         key(down, down); shot("26-remote-channel"); key(right); shot("27-remote-side"); key(left, up)
         app.go(Page.GUIDE); settle(2500, 40); key(right, down, right); shot("28-remote-guide"); key(right, right, right, right, right); shot("29-remote-guide-later")
         app.go(Page.MOVIES); settle(1500, 10); key(down, right, right, down); shot("30-remote-grid"); app.go(Page.HOME); settle(500)

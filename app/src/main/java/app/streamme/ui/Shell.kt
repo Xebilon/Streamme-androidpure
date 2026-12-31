@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,7 @@ import app.streamme.AppModel
 import app.streamme.Stage
 import app.streamme.core.Profile
 import app.streamme.core.Step
+import kotlinx.coroutines.delay
 
 @Composable
 fun StreamMe(app: AppModel) = BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -136,28 +138,30 @@ private val RAIL = 84.dp
 @Composable
 private fun Main(app: AppModel) {
     val phone = LocalPhone.current; val p = LocalPalette.current; val keep = rememberSaveableStateHolder()
-    val content = remember { FocusRequester() }
+    val content = remember { FocusRequester() }; var inContent by remember { mutableStateOf(false) }; val scrolled = remember { mutableStateOf(false) }
+    // a page with nothing to start on: the remote goes to whatever is there
+    if (app.tv) LaunchedEffect(app.page, app.query.isEmpty()) { delay(600); if (!inContent && app.overlays.isEmpty()) try { content.requestFocus() } catch (_: IllegalStateException) {} }
     BackHandler(app.query.isNotEmpty() || app.page != Page.HOME) { if (app.query.isNotEmpty()) app.query = "" else app.page = Page.HOME }
     val pages = Page.entries.filter { it != Page.GUIDE || app.has("guide") && !app.fromFile }
     Box(Modifier.fillMaxSize().then(if (phone) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
         val top = if (phone) 58.dp else 64.dp
         Column(Modifier.fillMaxSize().padding(start = if (phone) 0.dp else RAIL)) {
-            Box(Modifier.weight(1f).focusRequester(content).focusGroup()) {
+            Box(Modifier.weight(1f)) {
                 val what = if (app.query.isNotEmpty()) "search" else app.page.name
-                keep.SaveableStateProvider(what) {
+                Box(Modifier.fillMaxSize().onFocusChanged { inContent = it.hasFocus }.focusRequester(content).focusGroup()) { keep.SaveableStateProvider(what) {
                     val under = Modifier.statusBarsPadding().padding(top = top)
                     if (app.library == null) Waiting(under)
                     else if (app.query.isNotEmpty()) SearchPage(app, under)
                     else when (app.page) {
-                        Page.HOME -> Home(app, top)
+                        Page.HOME -> Home(app, top) { scrolled.value = it }
                         Page.LIVE -> LivePage(app, under)
                         Page.GUIDE -> GuidePage(app, under)
                         Page.MOVIES -> Browse(app, Kind.MOVIE, under)
                         Page.SERIES -> Browse(app, Kind.SERIES, under)
                         Page.LIST -> MyList(app, under)
                     }
-                }
-                TopBar(app, Modifier.background(if (app.page == Page.HOME && app.query.isEmpty()) Brush.verticalGradient(listOf(p.bg.copy(alpha = .75f), Color.Transparent)) else Brush.verticalGradient(listOf(p.bg, p.bg))).statusBarsPadding().height(top))
+                } }
+                TopBar(app, Modifier.background(if (app.page == Page.HOME && app.query.isEmpty() && !scrolled.value) Brush.verticalGradient(listOf(p.bg.copy(alpha = .75f), Color.Transparent)) else Brush.verticalGradient(listOf(p.bg, p.bg))).statusBarsPadding().height(top))
             }
             if (!app.online && app.has("offline")) Row(Modifier.fillMaxWidth().background(p.surface2).padding(horizontal = 16.dp, vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Icon(Icons.wifiOff, tint = p.gold, size = 17.dp); Label("No internet connection", Modifier.weight(1f), 13.5.sp)
@@ -165,27 +169,27 @@ private fun Main(app: AppModel) {
             }
             if (phone) TabBar(app)
         }
-        if (!phone) SideMenu(app, pages, content)
+        if (!phone) SideMenu(app, pages)
     }
 }
 
 @Composable
-private fun SideMenu(app: AppModel, pages: List<Page>, content: FocusRequester) {
-    val p = LocalPalette.current; var inside by remember { mutableStateOf(false) }
+private fun SideMenu(app: AppModel, pages: List<Page>) {
+    val p = LocalPalette.current; val here = remember { FocusRequester() }; var inside by remember { mutableStateOf(false) }
     val w by animateDpAsState(if (inside) 236.dp else RAIL, label = "menu")
-    Column(Modifier.fillMaxHeight().width(w).then(if (inside) Modifier.shadow(30.dp) else Modifier).background(p.side).onFocusChanged { inside = it.hasFocus && app.tv }.focusGroup().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 14.dp), Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.fillMaxHeight().width(w).then(if (inside) Modifier.shadow(30.dp) else Modifier).background(p.side).onFocusChanged { inside = it.hasFocus && app.tv }.focusProperties { onEnter = { if (app.tv) here.requestFocus() } }.focusGroup().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 14.dp), Arrangement.spacedBy(5.dp)) {
         Row(Modifier.height(58.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { SunLogo(54.dp); if (inside) WordMark(23.sp) }
         Spacer(Modifier.height(10.dp))
-        for (x in pages) SideItem(iconOf(x), x.title, app.page == x && app.query.isEmpty(), inside) { app.go(x); try { content.requestFocus() } catch (_: IllegalStateException) {} }
+        for (x in pages) SideItem(iconOf(x), x.title, app.page == x && app.query.isEmpty(), inside, if (app.page == x) Modifier.focusRequester(here) else Modifier) { app.go(x) }
         Spacer(Modifier.height(14.dp))
         SideItem(Icons.gear, "Settings", false, inside) { app.behindPin { app.open(Overlay.Settings) } }
     }
 }
 
 @Composable
-private fun SideItem(icon: ImageVector, name: String, on: Boolean, wide: Boolean, onClick: () -> Unit) {
+private fun SideItem(icon: ImageVector, name: String, on: Boolean, wide: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current; val shape = RoundedCornerShape(14.dp)
-    Row(Modifier.fillMaxWidth().press(14.dp, onClick = onClick).then(if (on) Modifier.background(Brush.horizontalGradient(listOf(p.accent.copy(alpha = .30f), p.accent.copy(alpha = .10f)))).border(1.5.dp, p.accent.copy(alpha = .55f), shape) else Modifier).height(50.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().press(14.dp, onClick = onClick).then(if (on) Modifier.background(Brush.horizontalGradient(listOf(p.accent.copy(alpha = .30f), p.accent.copy(alpha = .10f)))).border(1.5.dp, p.accent.copy(alpha = .55f), shape) else Modifier).height(50.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Icon(icon, tint = if (on) p.accent else p.muted, size = 23.dp, name = name)
         if (wide) Label(name, size = 16.sp, color = if (on) p.text else p.muted, weight = FontWeight.SemiBold, lines = 1)
     }

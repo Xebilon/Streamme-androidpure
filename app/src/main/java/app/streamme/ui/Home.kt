@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -57,7 +59,7 @@ suspend fun extra(app: AppModel, card: TitleCard): Extra? {
 }
 
 @Composable
-fun Home(app: AppModel, top: Dp) {
+fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val lib = app.library ?: return; val mine = app.mine; val p = LocalPalette.current; val phone = LocalPhone.current; val layout = homeLayout(app)
     val seed = rememberSaveable { System.nanoTime() }
     val heroes = remember(lib, app.has("hero")) {
@@ -75,9 +77,10 @@ fun Home(app: AppModel, top: Dp) {
     var behind by remember { mutableStateOf<TitleCard?>(null) }; val follow = app.has("focusBg")
     val onTitle: (TitleCard) -> (Boolean) -> Unit = { c -> { on -> if (on && follow) behind = c } }
 
+    val list = rememberLazyListState(); val away by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 150 } }; LaunchedEffect(away) { onScroll(away) }
     Box(Modifier.fillMaxSize()) {
         if (follow) Crossfade(behind, animationSpec = tween(500), label = "behind") { c -> if (c != null) Box(Modifier.fillMaxSize()) { Picture(c.pick { it.backdrop }.ifEmpty { extras[c.key]?.backdrop?.ifEmpty { null } ?: c.pick { it.logo } }, 780, Modifier.fillMaxSize(), alpha = .28f); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, p.bg)))) } }
-        LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = PaddingValues(bottom = 50.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 50.dp)) {
             if (heroes.isNotEmpty()) item("hero") { Hero(app, heroes, Modifier.fillParentMaxHeight(if (phone) .74f else .84f)) } else item("top") { Spacer(Modifier.statusBarsPadding().height(top + 8.dp)) }
             item("notes") { Notes(app) }
             for (id in layout.order) if (id !in layout.off) when (id) {
@@ -101,10 +104,16 @@ private fun LazyListScope.posters(l: List<TitleCard>, onTitle: (TitleCard) -> (B
 fun LazyListScope.row(title: String, icon: ImageVector, more: (() -> Unit)? = null, key: String = title, cards: LazyListScope.() -> Unit) = item("row:$key", "row") {
     val p = LocalPalette.current; val side = if (LocalPhone.current) 16.dp else 28.dp
     Column(Modifier.padding(top = 22.dp)) {
-        Row(Modifier.padding(horizontal = side).then(if (more != null) Modifier.press(8.dp, onClick = more) else Modifier).padding(vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Icon(icon, tint = p.accent); Label(title, Modifier.weight(1f, false), 19.sp, weight = FontWeight.Bold, lines = 1); if (more != null) Icon(Icons.chevR, tint = p.muted, size = 17.dp)
+        Row(Modifier.padding(horizontal = side).then(if (more != null && !LocalTv.current) Modifier.press(8.dp, onClick = more) else Modifier).padding(vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Icon(icon, tint = p.accent); Label(title, Modifier.weight(1f, false), 19.sp, weight = FontWeight.Bold, lines = 1); if (more != null && !LocalTv.current) Icon(Icons.chevR, tint = p.muted, size = 17.dp)
         }
-        LazyRow(Modifier.fillMaxWidth().focusRestorer().focusGroup(), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), content = cards)
+        val tv = LocalTv.current
+        // Right on the last card stays there, instead of jumping to something above
+        LazyRow(Modifier.fillMaxWidth().focusRestorer().focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }.focusGroup(), contentPadding = PaddingValues(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            cards()
+            // with a remote the row's title can't be pressed, so the way to all of it is the last card
+            if (more != null && tv) item("all") { Column(Modifier.padding(vertical = 20.dp).press(12.dp, onClick = more).background(p.surface).size(110.dp, 96.dp), Arrangement.Center, Alignment.CenterHorizontally) { Icon(Icons.chevR, tint = p.accent, size = 24.dp); Label("See all", size = 14.sp, weight = FontWeight.SemiBold) } }
+        }
     }
 }
 
