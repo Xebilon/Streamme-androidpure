@@ -127,7 +127,7 @@ fun Modifier.startHere(on: Boolean = true): Modifier = composed {
 fun StartArea(key: Any, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val app = LocalApp.current; val start = remember { Start() }; val all = remember { FocusRequester() }; val mode = LocalInputModeManager.current; val pressed = remember(key) { app.keys }
     if (LocalTv.current) LaunchedEffect(key, start.at) {
-        var n = 0; fun ask(f: FocusRequester?) { val m = mode.requestInputMode(InputMode.Keyboard); val r = try { f?.requestFocus() } catch (e: IllegalStateException) { e.message?.take(30) }; if (n++ < 3) println("DBG $key ask $r mode=$m ${mode.inputMode} inside=${start.inside}") }
+        fun ask(f: FocusRequester?) { mode.requestInputMode(InputMode.Keyboard); try { f?.requestFocus() } catch (_: IllegalStateException) {} }
         if (app.keys == pressed) ask(start.at)
         repeat(45) { if (app.keys != pressed) return@LaunchedEffect; if (!start.inside) ask(start.at); withFrameNanos { } }
         if (!start.inside) ask(all)   // nothing to start on: whatever is there

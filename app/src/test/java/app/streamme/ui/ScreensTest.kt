@@ -63,7 +63,11 @@ abstract class Screens {
         }
     }
 
-    private fun settle(ms: Long = 1500, real: Long = 4) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); main.idleFor(Duration.ofMillis(step)); Thread.sleep(real) } }
+    /** the test environment never draws by itself, and lists are only built when they're drawn */
+    private var window: View? = null
+    private val paper = Canvas(Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888))
+    private fun redraw() { window?.draw(paper); ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.draw(paper) }
+    private fun settle(ms: Long = 1500, real: Long = 4) { val main = shadowOf(Looper.getMainLooper()); val step = 50L; repeat((ms / step).toInt()) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); redraw(); main.idleFor(Duration.ofMillis(step)); Thread.sleep(real) } }
     private fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 30_000; while (!ok()) { settle(200); if (System.currentTimeMillis() > end) throw AssertionError("Waited too long for: $what") } }
 
     private fun draw(name: String, v: View, under: View? = null) {
@@ -79,11 +83,11 @@ abstract class Screens {
         val down = KeyEvent.KEYCODE_DPAD_DOWN; val up = KeyEvent.KEYCODE_DPAD_UP; val left = KeyEvent.KEYCODE_DPAD_LEFT; val right = KeyEvent.KEYCODE_DPAD_RIGHT; val ok = KeyEvent.KEYCODE_DPAD_CENTER
         app.go(Page.LIST); settle(800); app.go(Page.HOME); settle(1500, 10); shot("20-remote-home")
         key(down); shot("21-remote-down"); key(down); key(right, right, right); shot("22-remote-right"); key(left)
-        PlaySession.payload = null; key(ok); println("REMOTE plays ${PlaySession.payload?.take(40)}"); key(down); shot("23-remote-poster")
-        key(ok); settle(1200, 15); println("REMOTE after OK: overlays=${app.overlays.size}"); app.overlays.clear(); settle(600, 10); shot("24-remote-back-from-details")
-        key(left); shot("25-remote-menu"); key(down, ok); settle(1500, 25); println("REMOTE from the menu: page=${app.page}"); shot("26-remote-live")
+        PlaySession.payload = null; key(ok); assertTrue("OK plays the channel", PlaySession.payload.orEmpty().contains("live:2")); key(down); shot("23-remote-poster")
+        key(ok); settle(1200, 15); shot("24a-remote-details"); assertEquals("OK opens the title", 1, app.overlays.size); app.overlays.clear(); settle(600, 10); shot("24-remote-back-from-details")
+        key(left); shot("25-remote-menu"); key(down, ok); settle(1500, 25); assertEquals("the side menu", Page.LIVE, app.page); shot("26-remote-live")
         key(down, down); shot("27-remote-channel"); key(right); shot("28-remote-side"); key(left)
-        key(KeyEvent.KEYCODE_BACK); settle(1200, 10); println("REMOTE back: page=${app.page}"); shot("29-remote-back-home")
+        key(KeyEvent.KEYCODE_BACK); settle(1200, 10); assertEquals("Back goes Home", Page.HOME, app.page); shot("29-remote-back-home")
         app.go(Page.GUIDE); settle(2500, 40); key(right, down, right); shot("30-remote-guide"); key(right, right, right, right, right); shot("31-remote-guide-later")
         app.go(Page.MOVIES); settle(1500, 10); key(right, right, down); shot("32-remote-grid"); app.go(Page.HOME); settle(500)
     }
@@ -93,7 +97,7 @@ abstract class Screens {
         val app = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv)
         app.store["feat"] = mapOf("updates" to false)
         if (tv) androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val control = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val activity = control.get(); control.windowFocusChanged(true); window = activity.window.decorView
         activity.setContent { StreamMe(app) }; app.start(); settle()
         val page = activity.window.decorView
         fun shot(name: String) { settle(); draw("$device-$name", page) }
@@ -109,13 +113,13 @@ abstract class Screens {
         shot("02-home")
         app.go(Page.LIVE); settle(3000, 40); shot("03-live"); app.go(Page.GUIDE); settle(3000, 40); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")
         app.query = "shadow"; until("search") { true }; shot("07-search"); app.query = ""; app.go(Page.HOME); settle(300)
-        if (tv) { println("DBG before the windows: windowFocus=${page.hasWindowFocus()} touch=${page.isInTouchMode} focus=${activity.currentFocus}"); remote(app, activity, ::shot) }
+        if (tv) { remote(app, activity, ::shot) }
         over("08-movie", Overlay.Details(app.library!!.movies[3].key)); over("09-series", Overlay.Details("series:4")); over("10-versions", Overlay.Versions(app.library!!.movies[3].key))
         over("11-settings", Overlay.Settings); over("12-menu", Overlay.Menu); over("13-categories", Overlay.Categories("movie", Kind.MOVIE)); over("14-pin", Overlay.NewPin()); over("15-channel", Overlay.ChannelMenu("live:1")); over("16-homerows", Overlay.HomeRows)
         // starting again opens the saved library straight away
         val again = AppModel(RuntimeEnvironment.getApplication(), Provider(), dir, tv); settle(300); again.start(); until("the saved library") { again.stage == Stage.READY }; assertTrue(again.mine.keys.contains("movie:5"))
         for (o in listOf(Overlay.WhoIsWatching, Overlay.Profiles, Overlay.EditProfile(null), Overlay.CountryPicker(false), Overlay.SortAndFilter(Kind.MOVIE), Overlay.TitleMenu("movie:5"), Overlay.Lists("live:1"), Overlay.CatchUp("live:1"), Overlay.Downloads, Overlay.Recordings, Overlay.Reading("Terms of use", "terms"), Overlay.SendToTv("", ""), Overlay.ChannelVersions("live:1"))) { app.open(o); settle(400); app.close(o); settle(150) }
-        if (tv) { println("DBG after the windows: windowFocus=${page.hasWindowFocus()} touch=${page.isInTouchMode} focus=${activity.currentFocus}"); app.go(Page.MOVIES); settle(1500, 10); shot("40-after-movies"); app.go(Page.HOME); settle(1500, 10); shot("41-after-home") }
+        if (tv) { app.go(Page.MOVIES); settle(1500, 10); shot("40-after-movies"); app.go(Page.HOME); settle(1500, 10); shot("41-after-home") }
         app.saveTheme("light", "blue"); shot("17-light")
     }
 }
