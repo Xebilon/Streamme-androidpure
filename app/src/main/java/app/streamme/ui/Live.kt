@@ -1,5 +1,6 @@
 package app.streamme.ui
 
+import app.streamme.Bench
 import app.streamme.ChannelList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -66,7 +67,7 @@ fun LivePage(app: AppModel, modifier: Modifier) {
     val numbers = remember(all) { HashMap<String, Int>().also { m -> var n = 0; for (c in all) if (!c.item.isHeading) m[c.key] = ++n } }
     var picked by remember { mutableStateOf<ChannelCard?>(null) }; val state = rememberLazyListState()
     val current = picked?.let { k -> list.firstOrNull { it.key == k.key } } ?: list.firstOrNull { it.versions.any { v -> v.key == app.lastChannel } } ?: list.firstOrNull { !it.item.isHeading }
-    LaunchedEffect(cat, app.library) { val i = list.indexOfFirst { it.versions.any { v -> v.key == app.lastChannel } }; state.scrollToItem(maxOf(0, i - 2)) }
+    LaunchedEffect(cat, app.library) { androidx.compose.runtime.withFrameNanos { }; Bench.answer("live"); val i = list.indexOfFirst { it.versions.any { v -> v.key == app.lastChannel } }; state.scrollToItem(maxOf(0, i - 2)) }
 
     @Composable fun channels(m: Modifier) = Column(m) {
         LiveTabs(app)
@@ -133,6 +134,7 @@ private const val MIN = 60_000L
 fun GuidePage(app: AppModel, modifier: Modifier) {
     val phone = LocalPhone.current; val cat = app.category["live"] ?: AppModel.ALL; val asList = app.pref("guideView", if (phone) "list" else "grid") == "list"
     val list = remember(app.library, app.mine, cat, app.changes) { app.channels(cat).filter { !it.item.isHeading } }
+    LaunchedEffect(cat) { androidx.compose.runtime.withFrameNanos { }; Bench.answer("guide") }
     @Composable fun tools() { IconBtn(Icons.search, "Search the guide", size = 38.dp) { app.open(Overlay.GuideSearch()) }; IconBtn(if (asList) Icons.grid else Icons.list, if (asList) "Show as a grid" else "Show as a list", size = 38.dp) { app.setPref("guideView", if (asList) "grid" else "list") } }
     if (asList) {
         Column(modifier.fillMaxSize()) {

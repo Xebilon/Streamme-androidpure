@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
         app = AppModel.get(this)
         pictures()
         super.onCreate(savedInstanceState)
+        Bench.start(this)
         val light = themeOf(app).first == "light"
         val bars = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)

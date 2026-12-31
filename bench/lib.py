@@ -1,0 +1,72 @@
+import base64, json, os, re, statistics as st, subprocess, sys, time, urllib.request, xml.etree.ElementTree as ET
+PKG = 'app.streamme'; HOST = 'http://10.0.2.2:8099'
+def run(c, t=60):
+    try: return subprocess.run(c, shell=isinstance(c, str), capture_output=True, text=True, timeout=t, errors='replace')
+    except subprocess.TimeoutExpired: return subprocess.CompletedProcess(c, 124, '', 'timeout')
+def adb(*a, t=60): return run(['adb', *a], t).stdout
+def sh(c, t=60): return run(['adb', 'shell', c], t).stdout.replace('\r', '')
+def say(*a): print('>>', *a, flush=True)
+def ctl(**k): return json.load(urllib.request.urlopen('http://127.0.0.1:8099/ctl?' + '&'.join(f'{a}={b}' for a, b in k.items())))
+def bench(x): sh(f"am broadcast -a app.streamme.BENCH -p {PKG} --es x '{x}'")
+class Log:
+    """everything the app writes with the BENCH tag, plus crashes"""
+    def clear(self): adb('logcat', '-c')
+    def marks(self): return [(int(m[1]), m[2]) for m in re.finditer(r'BENCH\s*(?:\(\s*\d+\))?:\s+(\d+) (.*)', adb('logcat', '-d', '-v', 'brief', '-s', 'BENCH:I'))]
+    def wait(self, what, t=60, after=0):
+        end = time.time() + t
+        while time.time() < end:
+            for a, x in self.marks():
+                if a > after and re.search(what, x): return a, x
+            time.sleep(.4)
+        return None
+    def crashes(self):
+        o = adb('logcat', '-d', '-b', 'crash', '-v', 'brief'); return [l.split('): ', 1)[-1] for l in o.splitlines() if 'E/AndroidRuntime' in l or 'F/DEBUG' in l or 'F/libc' in l]
+log = Log()
+def uptime(): return int(float(sh('cat /proc/uptime').split()[0]) * 1000)
+def check_crash(where):
+    c = log.crashes()
+    if c: say('CRASH', where, '|', ' / '.join(x.strip() for x in c[:9])[:1100]); adb('logcat', '-b', 'crash', '-c')
+    return bool(c)
+def ui():
+    for _ in range(3):
+        sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml', 40); x = sh('cat /sdcard/u.xml')
+        if x.startswith('<?xml'):
+            out = []
+            for n in ET.fromstring(x).iter('node'):
+                b = list(map(int, re.findall(r'\d+', n.get('bounds'))));
+                if len(b) == 4 and (n.get('text') or n.get('content-desc')): out.append(((n.get('text') or n.get('content-desc')).strip(), (b[0] + b[2]) // 2, (b[1] + b[3]) // 2, n.get('focused') == 'true', b))
+            return out
+        time.sleep(1)
+    return []
+def texts(): return [x[0] for x in ui()]
+def find(what, nodes=None):
+    nodes = ui() if nodes is None else nodes
+    for f in (lambda t: t == what, lambda t: t.lower().startswith(what.lower()), lambda t: re.search(what, t, re.I)):
+        for n in nodes:
+            if f(n[0]): return n
+def tap(what, wait=1.2, t=6):
+    end = time.time() + t
+    while True:
+        n = find(what)
+        if n: sh(f'input tap {n[1]} {n[2]}'); time.sleep(wait); return True
+        if time.time() > end: say('   (not found on screen:', what, ')'); return False
+        time.sleep(.5)
+def key(*k, wait=.25):
+    for x in k: sh(f'input keyevent {x}'); time.sleep(wait)
+def shot(name, w=360):
+    open('/tmp/s.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+    run(f'ffmpeg -y -loglevel error -i /tmp/s.png -vf scale={w}:-2 -q:v 9 /tmp/s.jpg'); print('PIC', name + '.jpg', base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
+def mem(label):
+    o = sh(f'dumpsys meminfo {PKG}', 60); g = lambda k: (re.search(k + r':?\s+([\d,]+)', o) or [0, '0'])[1].replace(',', '')
+    f = {k: int(g(k)) // 1024 for k in ('Java Heap', 'Native Heap', 'Graphics', 'Code', 'Private Other')}; tot = int(g('TOTAL PSS') if 'TOTAL PSS' in o else g('TOTAL')) // 1024
+    a = int(re.search(r'MemAvailable:\s+(\d+)', sh('cat /proc/meminfo'))[1]) // 1024
+    say(f'MEM {label}: total {tot} MB', f, f'| free on the device {a} MB'); return tot
+def pid(): return sh(f'pidof {PKG}').strip()
+def start(extra=''): return sh(f'am start -W -n {PKG}/.MainActivity {extra}', 120)
+def stop(): sh(f'am force-stop {PKG}'); time.sleep(1.5)
+def setup():
+    adb('root'); time.sleep(3); adb('wait-for-device'); sh('settings put global window_animation_scale 1; svc power stayon true; settings put secure immersive_mode_confirmations confirmed; settings put system screen_off_timeout 1800000')
+    r = run(['adb', 'install', '-r', '-g', '/tmp/app/app-release.apk'], 300); say('install', (r.stdout + r.stderr).strip()[-120:]); sh('logcat -G 4M')
+    say('device: Android', sh('getprop ro.build.version.release').strip(), 'API', sh('getprop ro.build.version.sdk').strip(), sh('uname -m').strip(), '| root:', sh('id -u').strip(), '|', sh('cat /proc/meminfo | head -1').strip(), '| cores', sh('nproc').strip(), '| heap', sh('getprop dalvik.vm.heapgrowthlimit').strip(), '/', sh('getprop dalvik.vm.heapsize').strip(), '|', sh('wm size').strip(), sh('wm density').strip())
+def signin(user):
+    log.clear(); start(); log.wait('activity', 60); time.sleep(3); bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 400); time.sleep(1); bench('notour'); time.sleep(2); return r

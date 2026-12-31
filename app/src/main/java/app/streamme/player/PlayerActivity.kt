@@ -1,5 +1,6 @@
 package app.streamme.player
 
+import app.streamme.Bench
 import app.streamme.R
 import app.streamme.BuildConfig
 import android.app.AlertDialog
@@ -267,6 +268,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Bench.mark("player-open")
         setContentView(R.layout.activity_player)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
@@ -669,7 +671,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
     }
 
     private fun play(startMs: Long) {
-        hideError()
+        hideError(); Bench.mark("load ${items[index].title} v$verIdx u$urlIdx $engineKind")
         spinner.isVisible = true
         val (url, ext) = replayUrl?.let { it to "ts" } ?: curUrls()[urlIdx.coerceAtMost(curUrls().lastIndex)]
         attemptAt = SystemClock.elapsedRealtime(); gotPicture = false; freezeSince = 0; goodSince = 0; lastStartMs = startMs
@@ -883,6 +885,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         spinner.isVisible = buffering
         this.buffering = buffering
         if (!buffering) freezeSince = 0
+        if (playing && !gotPicture) Bench.mark("playing ${engine?.name} pos=${engine?.position}")
         if (playing) { gotPicture = true; if (goodSince == 0L) goodSince = SystemClock.elapsedRealtime() }
         btnPlay.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         if (playing) {
@@ -981,6 +984,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
     }
 
     private fun flashBanner(text: String) {
+        Bench.mark("banner $text")
         if (inPip) return
         banner.text = text
         banner.isVisible = true
@@ -1122,6 +1126,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
 
 
     private fun showError(message: String) {
+        Bench.mark("player-error ${message.replace('\n', ' ')}")
         Diag.log(this, "could not play ${if (isLive) "channel" else kind}: $message")
         spinner.isVisible = false
         errTitle.text = if (isLive) "This channel won't play" else "This video won't play"

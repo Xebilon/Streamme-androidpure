@@ -1,5 +1,6 @@
 package app.streamme.player
 
+import app.streamme.Bench
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -179,6 +180,7 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) = notifyState()
+            override fun onRenderedFirstFrame() { Bench.mark("first-frame") }
 
             override fun onPlayerError(error: PlaybackException) {
                 // 3xxx = container can't be parsed, 4xxx = decoder problems -> worth trying the VLC engine

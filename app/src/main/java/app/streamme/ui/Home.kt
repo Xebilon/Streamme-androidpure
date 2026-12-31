@@ -1,5 +1,6 @@
 package app.streamme.ui
 
+import app.streamme.Bench
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -63,7 +64,7 @@ suspend fun extra(app: AppModel, card: TitleCard): Extra? {
 @Composable
 fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val lib = app.library ?: return; val mine = app.mine; val p = LocalPalette.current; val phone = LocalPhone.current; val layout = homeLayout(app)
-    val seed = rememberSaveable { System.nanoTime() }
+    val seed = rememberSaveable { System.nanoTime() }; androidx.compose.runtime.LaunchedEffect(lib) { androidx.compose.runtime.withFrameNanos { }; Bench.mark("home-shown") }
     val heroes = remember(lib, app.has("hero")) {
         if (!app.has("hero")) emptyList() else {
             val r = Random(seed); val m = lib.newestMovies.take(30).filter { c -> c.versions.any { it.logo.isNotEmpty() } }.shuffled(r); val s = lib.newestSeries.take(20).filter { c -> c.versions.any { it.logo.isNotEmpty() } }.shuffled(r)
@@ -75,7 +76,7 @@ fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val fresh = remember(lib) { (lib.newestMovies.take(30) + lib.newestSeries.take(30)).sortedByDescending { it.item.added }.take(36) }
     val best = remember(lib) { (lib.movies + lib.series).filter { it.rating in 7.0..9.9 && it.versions.any { v -> v.logo.isNotEmpty() } }.sortedByDescending { it.item.added }.take(400).sortedByDescending { it.rating }.take(30) }
     // worked out in the background: they look through the whole library
-    val found by produceState<Found?>(null, app.catalog, mine.history.keys.firstOrNull { !it.startsWith("live:") }, app.learner.learned / 8) { val cat = app.catalog; if (cat != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { find(cat, mine) } }
+    val found by produceState<Found?>(null, app.catalog, mine.history.keys.firstOrNull { !it.startsWith("live:") }, app.learner.learned / 8) { val cat = app.catalog; if (cat != null) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { find(cat, mine) }; Bench.mark("home-rows") } }
     val cats = remember(lib) { val m = lib.categories[Kind.MOVIE].orEmpty().map { Kind.MOVIE to it }; val s = lib.categories[Kind.SERIES].orEmpty().map { Kind.SERIES to it }
         buildList { var i = 0; var j = 0; while (size < 18 && (i < m.size || j < s.size)) { repeat(2) { if (i < m.size) add(m[i++]) }; if (j < s.size) add(s[j++]) } } }
     var behind by remember { mutableStateOf<TitleCard?>(null) }; val follow = app.has("focusBg")

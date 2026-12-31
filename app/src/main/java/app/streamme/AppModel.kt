@@ -106,7 +106,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
 
     /* ---------- small things the screens ask for ---------- */
     fun now(): Long = System.currentTimeMillis() + (info?.clockSkew ?: 0)
-    fun toast(text: String) { scope.launch { Toast.makeText(ctx, text, Toast.LENGTH_LONG).show() } }
+    fun toast(text: String) { Bench.mark("toast $text"); scope.launch { Toast.makeText(ctx, text, Toast.LENGTH_LONG).show() } }
     /** 20:30 or 8:30 PM, whichever this device is set to */
     fun clock(ms: Long): String = java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a", Locale.ENGLISH).format(Date(ms))
     fun date(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM, english).format(Date(ms))
@@ -178,7 +178,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         if (!file && (a.server.isEmpty() || a.user.isEmpty() || a.pass.isEmpty())) { stage = Stage.SIGN_IN; return }
         use(if (file) Account("file", l.str("fileName"), "") else a, file)
         scope.launch {
-            val raw = withContext(Dispatchers.IO) { Cache.load(libraryFile()) }
+            val raw = withContext(Dispatchers.IO) { Cache.load(libraryFile()) }; Bench.mark("cache-read")
             if (raw != null) { ready(raw); if (!file) { if (now() - raw.savedAt > refreshEvery()) refresh(true) else checkQuietly() } }
             else if (file) { store["login"] = null; stage = Stage.SIGN_IN } else load()
         }
@@ -247,10 +247,10 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading?.cancel()
         loading = scope.launch {
             try {
-                val r = loader().load(api, second?.let { Api(http, it) })
+                val r = loader().load(api, second?.let { Api(http, it) }); Bench.mark("downloaded"); Bench.heap("downloaded")
                 info = r.info; saveInfo()
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
-                ready(r.library)
+                Bench.mark("saved"); ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
         }
     }
@@ -275,7 +275,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         unlocked = false; page = Page.HOME; query = ""; overlays.clear()
         for (p in PAGES) category[p] = saved.lastCategory(p).ifEmpty { ALL }
         val f = libraryFile().path.removeSuffix(".bin"); ownGuides.open(File("$f.guide")); learner.open(File("$f.facts"))
-        build(raw); touch(); stage = Stage.READY; learner.start()
+        build(raw); Bench.mark("built"); touch(); stage = Stage.READY; learner.start(); Bench.heap("ready")
         syncOutside(); watchEpisodes(); for (r in reminders()) remind(r)
         val several = saved.profiles(account.user).size > 1
         if (several) open(Overlay.WhoIsWatching)
@@ -310,8 +310,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
                 val r = Loader({ System.currentTimeMillis() }, ::date).load(api, second?.let { Api(http, it) }, library!!.raw)
                 r.second?.let { store["prov2max:${account.id}"] = it.maxConnections }
                 r.info?.let { info = it; saveInfo() }
-                withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
-                shows.clear(); guide.clear(); build(r.library); touch(); syncOutside()
+                Bench.heap("refresh-loaded"); withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
+                shows.clear(); guide.clear(); build(r.library); touch(); syncOutside(); Bench.mark("refreshed"); Bench.heap("refreshed")
                 if (!quiet) toast("Library updated")
             } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) toast("Update failed. ${Loader.explain(e)}") }
             finally { updating = false }
@@ -324,7 +324,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         touch(); refreshIfOld()
     }
     /** a new library if it's old: never while you watch, and not on mobile data with the data saver on */
-    private fun refreshIfOld() { val at = library?.raw?.savedAt ?: return; if (!watching && !saverOn() && online && System.currentTimeMillis() - at > refreshEvery()) refresh(true) }
+    private fun refreshIfOld() { val at = library?.raw?.savedAt ?: return; if (!watching && !saverOn() && online && System.currentTimeMillis() + Bench.aged - at > refreshEvery()) refresh(true) }
 
     private suspend fun build(all: RawLibrary) {
         val p = if (has("kids")) profile else Profile(profile.id, profile.name, profile.color, profile.kids, profile.language)

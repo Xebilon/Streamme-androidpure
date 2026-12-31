@@ -24,7 +24,7 @@ android {
         versionName = versionText
         ndk {
             // phones, tablets and TV boxes (32-bit and 64-bit ARM)
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            abiFilters += listOf("x86", "x86_64")   // the test branch runs on emulators
         }
     }
 
