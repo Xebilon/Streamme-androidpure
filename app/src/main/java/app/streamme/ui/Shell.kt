@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -141,6 +143,8 @@ private fun Main(app: AppModel) {
     val scrolled = remember { mutableStateOf(false) }
     BackHandler(app.query.isNotEmpty() || app.page != Page.HOME) { if (app.query.isNotEmpty()) app.query = "" else app.page = Page.HOME }
     val pages = Page.entries.filter { it != Page.GUIDE || app.has("guide") && !app.fromFile }
+    val safe = remember { FocusRequester() }; var parked by remember { mutableStateOf(false) }
+    if (app.tv) DisposableEffect(Unit) { app.park = { parked = true; Snapshot.sendApplyNotifications(); try { safe.requestFocus() } catch (_: IllegalStateException) {} }; onDispose { app.park = null } }
     Box(Modifier.fillMaxSize().then(if (phone) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
         val top = if (phone) 58.dp else 64.dp
         Column(Modifier.fillMaxSize().padding(start = if (phone) 0.dp else RAIL)) {
@@ -168,6 +172,8 @@ private fun Main(app: AppModel) {
             if (phone) TabBar(app)
         }
         if (!phone) SideMenu(app, pages)
+        // (nobody can walk onto it: it only takes the remote when a page is about to go)
+        if (app.tv) Box(Modifier.align(Alignment.Center).size(1.dp).focusRequester(safe).onFocusChanged { if (!it.isFocused) parked = false }.focusProperties { canFocus = parked }.focusable())
     }
 }
 

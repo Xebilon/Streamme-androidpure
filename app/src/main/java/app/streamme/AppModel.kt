@@ -69,8 +69,11 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     /** moves every half minute: what's on now */
     var minute by mutableLongStateOf(System.currentTimeMillis())
 
-    var page by mutableStateOf(Page.HOME)
-    var query by mutableStateOf("")
+    private var pageNow by mutableStateOf(Page.HOME); private var queryNow by mutableStateOf("")
+    var page: Page get() = pageNow; set(v) { if (v != pageNow) park?.invoke(); pageNow = v }
+    var query: String get() = queryNow; set(v) { if (v.isEmpty() != queryNow.isEmpty()) park?.invoke(); queryNow = v }
+    /** on a TV: puts the remote somewhere safe before the page it's on goes away */
+    var park: (() -> Unit)? = null
     val overlays = mutableStateListOf<Overlay>()
     /** the category you're in, for Live TV, the guide, films and series */
     val category = mutableStateMapOf<String, String>()
