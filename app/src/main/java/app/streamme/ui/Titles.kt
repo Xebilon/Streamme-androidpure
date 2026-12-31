@@ -49,7 +49,7 @@ fun Browse(app: AppModel, kind: Kind, modifier: Modifier) {
                 Label(if (cat == AppModel.ALL) (if (kind == Kind.MOVIE) "Movies" else "Series") else if (cat.startsWith(AppModel.GENRE)) cat.substring(AppModel.GENRE.length) else lib.categoryName(kind, cat).ifEmpty { "My List" }, Modifier.weight(1f, false), 25.sp, weight = FontWeight.Bold, lines = 1); Muted("%,d".format(list.size))
             }
             CategoryBar(app, kind.id, kind)
-            Row(Modifier.focusGroup().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).focusGroup().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
                 Btn(when (f.sort) { Sort.NEWEST -> "Newest first"; Sort.NAME -> "A to Z"; Sort.RATING -> "Best rated" } + if (filter.count > 0) " · ${filter.count} filter${if (filter.count > 1) "s" else ""}" else "", icon = Icons.list, small = true) { app.open(Overlay.SortAndFilter(kind)) }
                 if (app.has("surprise") && list.isNotEmpty()) Btn("Surprise me", icon = Icons.spark, small = true) { app.surprise(list) }
                 if (filter.count > 0) Btn("Clear filters", icon = Icons.x, small = true, look = Look.GHOST) { f.filter = Filter() }

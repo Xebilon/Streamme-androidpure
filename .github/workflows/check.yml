@@ -2,7 +2,7 @@ name: Test and build
 
 on:
   push:
-    branches: [main, native]
+    branches: [main]
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   workflow_dispatch:
 
