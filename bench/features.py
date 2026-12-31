@@ -83,7 +83,7 @@ def part_a():
     @test('choose sound')
     def _(t): play('movie:2'); time.sleep(3); press('btnAudio'); shot('audio'); key(20, 20, 66, wait=.6); time.sleep(3); p = prefs('player'); say('   ', p[-200:]); shot('audio-after'); return 'sv' in p or 'swe' in p or p[-200:]
     @test('choose subtitles')
-    def _(t): press('btnSubs'); shot('subtitles'); key(19, 19, 19, 20, 20, 66, wait=.6); time.sleep(3); p = prefs('player'); say('   ', p[-200:]); shot('subtitles-after'); leave(); return 'subLang' in p
+    def _(t): time.sleep(7); press('btnSubs'); shot('subtitles'); key(19, 19, 19, 20, 20, 66, wait=.6); time.sleep(3); p = prefs('player'); say('   ', p[-200:]); shot('subtitles-after'); leave(); return 'subLang' in p
     @test('options: speed, sleep timer, sync, stream info')
     def _(t): play('movie:1'); time.sleep(3); press('btnMore'); shot('options-list'); key(20, 20, 66, wait=.7); shot('speed'); key(20, 20, 66, wait=.7); time.sleep(2); x = since(t); leave(); return any('Speed' in y or 'Picture' in y or 'Sleep' in y for y in x) or x
     @test('a film that is gone gives a message')
@@ -184,7 +184,7 @@ def part_c():
         if TV: key(20, 20, wait=2)
         else:
             n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900') if n else 0; time.sleep(3); tap('^Catch-up')
-        time.sleep(4); shot('dup-guide'); say('   ', texts()[:12]); x = texts(); return bool(pid()) and ('Earlier programmes' in x or any('Catch-up' in y for y in x)) or x[:10]
+        time.sleep(4); shot('dup-guide'); say('   ', texts()[:12]); x = texts(); return bool(pid()) and ('Earlier programmes' in x or 'CATCH-UP' in x or any('Catch-up' in y for y in x)) or x[:10]
     @test('playlist where every address ends the same')
     def _(t):
         sh(f'pm clear {PKG}'); r = signin('small'); bench('signout'); time.sleep(2); bench(f'signin|{HOST}|plist|pass'); time.sleep(8); bench('state'); time.sleep(1); say('   ', since(t)[-4:]); bench('notour'); bench('page|LIVE'); time.sleep(4); shot('playlist'); say('   ', texts()[:20]); play('live:index'); time.sleep(2); leave(); return bool(pid())

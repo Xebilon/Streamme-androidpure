@@ -61,3 +61,5 @@ if P == 'start':
     f = '/data/local/tmp/s1.data'; print(sh(f'simpleperf report -i {f} --sort comm --percent-limit 0.5 | head -30'))
     print(sh(f'simpleperf report -i {f} --comms {PKG} --sort dso,symbol --percent-limit 0.5 | cut -c1-200 | head -70', 200))
     print(sh(f'simpleperf report -i {f} --comms {PKG} --children --sort symbol --percent-limit 1 | cut -c1-210 | head -230', 200), flush=True)
+if P == 'home':
+    setup(); signin('small'); bench('notour'); time.sleep(6); shot('home-top', 640); key(20, 20, wait=1.2); shot('home-down', 640); key(20, 20, wait=1.2); shot('home-down2', 640); key(19, 19, 19, 19, 19, wait=1); time.sleep(1); shot('home-back', 640); say(check_crash('home'))

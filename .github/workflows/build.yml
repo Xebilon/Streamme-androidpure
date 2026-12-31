@@ -50,7 +50,7 @@ jobs:
       - name: Sign it with StreamMe's own key
         env:
           KEY: ${{ secrets.STREAMME_KEY }}
-          EXPECT: KEYFINGERPRINT
+          EXPECT: 33878bf8b2ec0b93a97a635977322ee93303716f03deadd48c33d64f240473c4
         run: .github/sign.sh app/build/outputs/apk/release/app-release.apk "StreamMe-${{ steps.ver.outputs.v }}.apk"
 
       - name: Keep the APK as a build artifact
