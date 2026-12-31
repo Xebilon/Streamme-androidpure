@@ -6,15 +6,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/** the names are read on all the processor's cores, a few hundred at a time, in the order they came */
-internal fun <T : Any> many(r: Reader, read: (Map<*, *>) -> T?): List<T> {
-    val pool = MANY; val parts = ArrayList<java.util.concurrent.Future<List<T>>>(); var part = ArrayList<Map<*, *>>(400); var done = 0
-    fun send() { if (part.isEmpty()) return; val p = part; part = ArrayList(400); parts.add(pool.submit(java.util.concurrent.Callable { p.mapNotNull(read) })); if (parts.size - done > 24) { parts[done].get(); done++ } }
-    JsonReader(r).array { m -> part.add(m); if (part.size == 400) send() }; send()
-    return ArrayList<T>().also { l -> for (p in parts) l.addAll(p.get()) }
-}
-private val MANY by lazy { java.util.concurrent.Executors.newFixedThreadPool(maxOf(2, Runtime.getRuntime().availableProcessors())) { Thread(it).apply { isDaemon = true; priority = 4 } } }
-
 class HttpStatus(val code: Int) : IOException("HTTP $code")
 
 /** Fetches an address and hands the answer to [read] while it arrives. Throws [HttpStatus] or IOException. */
@@ -94,7 +85,7 @@ class Loader(private val now: () -> Long, private val date: (Long) -> String, pr
         suspend fun <T : Any> items(from: Api, label: String, action: String, read: (Map<*, *>) -> T?): List<T>? {
             step(label, Step.State.ACTIVE)
             return try {
-                val l = from.get("action=$action", { b -> step(label, Step.State.ACTIVE, Text.bytes(b)) }) { r -> if (Trial.on) many(r, read) else ArrayList<T>().also { l -> JsonReader(r).array { m -> read(m)?.let(l::add) } } }
+                val l = from.get("action=$action", { b -> step(label, Step.State.ACTIVE, Text.bytes(b)) }) { r -> ArrayList<T>().also { l -> JsonReader(r).array { m -> read(m)?.let(l::add) } } }
                 step(label, Step.State.DONE, "%,d".format(l.size)); l
             } catch (e: CancellationException) { throw e } catch (_: Exception) { step(label, Step.State.FAILED, "unavailable"); null }
         }
