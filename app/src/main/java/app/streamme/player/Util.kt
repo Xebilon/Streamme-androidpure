@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException

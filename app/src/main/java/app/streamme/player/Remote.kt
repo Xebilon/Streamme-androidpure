@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -36,7 +36,7 @@ object Remote {
     @Volatile private var code: String? = null
     private var codeUntil = 0L
     private var wrong = 0
-    /** what the phone sent (JSON), to the page */
+    /** what the phone sent (JSON) */
     var onPlay: ((String) -> Unit)? = null
     /** the pairing code, to show on the TV */
     var onCode: ((String) -> Unit)? = null

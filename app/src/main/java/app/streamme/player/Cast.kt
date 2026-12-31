@@ -1,5 +1,6 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.MainActivity
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -58,7 +59,7 @@ object Cast {
     private var tried = false
     private var pending: CastMedia? = null
     private var pendingAct: java.lang.ref.WeakReference<Activity>? = null
-    /** tells the page what's playing on the Chromecast, so it can show a small bar with pause and stop */
+    /** tells the app what's playing on the Chromecast, so it can show a small bar with pause and stop */
     var onState: ((String) -> Unit)? = null
 
     /** formats a Chromecast can't play at all */
@@ -215,7 +216,7 @@ object Cast {
         }
     }
 
-    /** from the page's cast bar */
+    /** from the app's cast bar */
     fun control(c: Context, what: String) {
         val s = context(c)?.sessionManager?.currentCastSession ?: return
         val client = s.remoteMediaClient

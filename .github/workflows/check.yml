@@ -1,8 +1,10 @@
-name: Check build
+name: Test and build
 
 on:
   push:
-    branches: [dev, native]
+    branches: [main, native]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -49,4 +51,4 @@ jobs:
       # small copies in the log, for when the files can't be downloaded
       - name: Pictures in the log
         if: always()
-        run: for f in app/build/screens/tv-[234]*.jpg app/build/screens/tv-0*.jpg app/build/screens/phone-0*.jpg; do [ -f "$f" ] && echo "PIC $(basename "$f") $(base64 -w0 "$f")"; done; true
+        run: for f in app/build/screens/tv-[0234]*.jpg app/build/screens/phone-[0134]*.jpg; do [ -f "$f" ] && echo "PIC $(basename "$f") $(base64 -w0 "$f")"; done; true

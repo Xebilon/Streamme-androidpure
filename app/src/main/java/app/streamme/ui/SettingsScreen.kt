@@ -1,7 +1,7 @@
 package app.streamme.ui
 
 import app.streamme.Stage
-import app.reelbox.Downloads
+import app.streamme.player.Downloads
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -157,8 +157,9 @@ private fun SectionBody(id: String, close: () -> Unit) {
         }
         "features" -> {
             Muted("Every feature can be turned off. If something doesn’t work, turn that feature off and the rest of StreamMe keeps working. Features marked Beta are new, or haven’t been tried on enough devices yet.", Modifier.padding(top = 8.dp))
+            Buttons { Btn("Turn off all beta features", icon = Icons.x) { val n = app.betaOff(); app.toast("$n beta feature${if (n == 1) "" else "s"} turned off") } }
             for (s in SECTIONS) { val l = app.features().filter { it.section == s.id }; if (l.isNotEmpty()) { Heading(s.name); Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { for (f in l) { FeatureRow(app, f); if (app.has(f.id) && f.id in SHOW) Btn("Show me", icon = Icons.chevR, small = true, look = Look.GHOST) { showMe(app, f.id) } } } } }
-            Buttons { Btn("Turn off all beta features", icon = Icons.x) { val n = app.betaOff(); app.toast("$n beta feature${if (n == 1) "" else "s"} turned off") }; Btn("Turn everything back to normal", icon = Icons.restart) { app.resetFeatures() } }
+            Buttons { Btn("Turn everything back to normal", icon = Icons.restart) { app.resetFeatures() } }
         }
         "app" -> AppSection(app, p, close)
     }

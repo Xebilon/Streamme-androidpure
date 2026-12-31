@@ -1,5 +1,6 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -40,12 +41,12 @@ class PlaybackService : Service() {
     companion object {
         private const val CHANNEL = "playback"
         private const val NOTE_ID = 4801
-        private const val ACT_PLAY = "app.reelbox.play"
-        private const val ACT_PAUSE = "app.reelbox.pause"
-        private const val ACT_NEXT = "app.reelbox.next"
-        private const val ACT_PREV = "app.reelbox.prev"
-        private const val ACT_STOP = "app.reelbox.stop"
-        private const val ACT_UPDATE = "app.reelbox.update"
+        private const val ACT_PLAY = "app.streamme.play"
+        private const val ACT_PAUSE = "app.streamme.pause"
+        private const val ACT_NEXT = "app.streamme.next"
+        private const val ACT_PREV = "app.streamme.prev"
+        private const val ACT_STOP = "app.streamme.stop"
+        private const val ACT_UPDATE = "app.streamme.update"
         @Volatile var controls: Controls? = null
         @Volatile private var running = false
 

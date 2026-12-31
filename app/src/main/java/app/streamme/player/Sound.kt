@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build

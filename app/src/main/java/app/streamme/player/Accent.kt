@@ -1,5 +1,6 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable

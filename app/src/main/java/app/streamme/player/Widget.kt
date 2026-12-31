@@ -1,5 +1,7 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
+import app.streamme.MainActivity
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -11,7 +13,7 @@ import android.widget.RemoteViews
 import org.json.JSONObject
 
 /**
- * The home-screen widget (beta): Continue watching and your channels. The page sends what to show
+ * The home-screen widget (beta): Continue watching and your channels. The app sends what to show
  * (titles and keys only) whenever you leave the app; tapping a row opens that film, series or channel.
  */
 object WidgetData {

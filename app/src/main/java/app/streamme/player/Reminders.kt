@@ -1,5 +1,7 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
+import app.streamme.MainActivity
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,7 +19,7 @@ object Reminders {
     private const val CHANNEL = "reminders"
 
     private fun pending(ctx: Context, id: String, json: String?): PendingIntent {
-        val i = Intent(ctx, ReminderReceiver::class.java).setAction("app.reelbox.REMIND:$id")
+        val i = Intent(ctx, ReminderReceiver::class.java).setAction("app.streamme.REMIND:$id")
         if (json != null) i.putExtra("r", json)
         return PendingIntent.getBroadcast(ctx, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }

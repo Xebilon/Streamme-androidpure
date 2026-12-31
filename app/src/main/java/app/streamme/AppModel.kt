@@ -12,19 +12,20 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.reelbox.BuildConfig
-import app.reelbox.CastMedia
-import app.reelbox.Diag
-import app.reelbox.Downloads
-import app.reelbox.Episodes
-import app.reelbox.MultiSession
-import app.reelbox.MultiViewActivity
-import app.reelbox.PlaySession
-import app.reelbox.PlayerActivity
-import app.reelbox.Recorder
-import app.reelbox.Reminders
-import app.reelbox.WidgetData
-import app.reelbox.isTvDevice
+import app.streamme.BuildConfig
+import app.streamme.player.CastMedia
+import app.streamme.player.Diag
+import app.streamme.player.Downloads
+import app.streamme.player.Episodes
+import app.streamme.player.MultiSession
+import app.streamme.player.MultiViewActivity
+import app.streamme.player.PlaySession
+import app.streamme.player.PlayerActivity
+import app.streamme.player.Recorder
+import app.streamme.player.Reminders
+import app.streamme.player.WatchNext
+import app.streamme.player.WidgetData
+import app.streamme.player.isTvDevice
 import app.streamme.core.*
 import app.streamme.ui.Overlay
 import app.streamme.ui.Page
@@ -120,7 +121,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
     fun open(o: Overlay) { if (query.isNotEmpty() && o is Overlay.Details) remember(query); overlays.add(o) }
     fun changed() { changes++ }
-    fun close(o: Overlay) { overlays.remove(o) }
+    fun close(o: Overlay) { overlays.remove(o); if (o is Overlay.CountryPicker && o.first && overlays.isEmpty() && store["tourDone"] == null) open(Overlay.Tour) }
     fun go(p: Page) { query = ""; page = p }
 
     /* ---------- settings ---------- */
@@ -153,8 +154,8 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         }
         if (id == "subSearch" && on && subtitleSites().isEmpty()) open(Overlay.SubtitleSites)
         if (id == "playOnTv") tvLink.listen(on)
-        if (id == "bootStart") when (app.reelbox.BootStart.set(ctx, on)) {
-            "askOverlay" -> { toast("Allow StreamMe to show over other apps, so it can open when the box starts."); try { ctx.startActivity(app.reelbox.BootStart.overlayIntent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
+        if (id == "bootStart") when (app.streamme.player.BootStart.set(ctx, on)) {
+            "askOverlay" -> { toast("Allow StreamMe to show over other apps, so it can open when the box starts."); try { ctx.startActivity(app.streamme.player.BootStart.overlayIntent(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
             "unavailable" -> toast("This TV box doesn’t let apps start by themselves.")
         }
         if (id == "newEps") watchEpisodes()
@@ -410,13 +411,15 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     }
     fun setWatched(card: TitleCard, on: Boolean) {
         if (card.item.kind == Kind.MOVIE) {
+            offTheRow(card.versions.map { it.key })
             if (on) saved.started(mapOf("key" to card.key, "k" to "movie", "id" to card.item.id, "name" to card.name, "logo" to card.item.logo, "ext" to card.item.ext), 1.0, 1.0)
             else saved.forget(card.versions.map { it.key }.toSet())
-        } else { val ids = card.versions.map { it.id }.toSet(); saved.forget(mine.history.values.filter { it.kind == "ep" && it.seriesId in ids }.map { it.key }.toSet()) }
+        } else { val ids = card.versions.map { it.id }.toSet(); val keys = mine.history.values.filter { it.kind == "ep" && it.seriesId in ids }.map { it.key }; offTheRow(keys); saved.forget(keys.toSet()) }
         touch()
     }
-    fun forget(keys: Set<String>) { saved.forget(keys); touch(); syncOutside() }
-    fun clearHistory() { saved.clearHistory(); touch(); syncOutside(); toast("Watch history cleared") }
+    /** out of the TV home screen's Continue watching too */
+    private fun offTheRow(keys: List<String>) { if (tv) later { for (k in keys) WatchNext.remove(ctx, k) } }
+    fun clearHistory() { offTheRow(mine.history.keys.toList()); saved.clearHistory(); touch(); syncOutside(); toast("Watch history cleared") }
     fun joinTitles(a: TitleCard, b: TitleCard) { saved.joinTo(a.key, b.key); overlays.removeAll { it is Overlay.Details && it.key == a.key }; rebuildSoon(); toast("Joined. They’re one card now.") }
     fun hide(card: TitleCard) { saved.hide(card.versions.map { it.key }, true); rebuildSoon(); toast("Hidden. Show it again in Settings → Films and series.") }
     fun showHidden() { saved.hide(saved.hidden(), false); changes++; rebuildSoon() }
@@ -488,7 +491,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     var canCast by mutableStateOf(false)
     /** what the Chromecast is doing, or empty */
     var casting by mutableStateOf<Map<*, *>>(emptyMap<Any, Any>())
-    fun castControl(what: String) = app.reelbox.Cast.control(ctx, what)
+    fun castControl(what: String) = app.streamme.player.Cast.control(ctx, what)
     fun castState(json: String) { val o = Json.parseOrNull(json).asMap(); casting = if (o.str("state") in listOf("playing", "paused", "loading")) o else emptyMap<Any, Any>() }
     fun cast(card: TitleCard, version: Title = card.item) {
         val l = Xtream.movieLinks(version, accountFor(version.id))[0]
@@ -669,7 +672,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     fun report(): String {
         val i = info; val l = library; val p = store["prefs"].asMap(); val settings = store["settings"].asMap()
         var t = Diag.report(ctx, listOf("Screen: ${if (tv) "TV" else "phone or tablet"} · text size ${pref("uiScale", "m")}") + if (l == null) emptyList() else listOf(
-            "Account: ${i?.status ?: "?"} · streams ${i?.maxConnections ?: "?"} · ${if (fromFile) "playlist file" else if (l.raw.fromPlaylist) "playlist" else "account"}${if (secureAddress.isNotEmpty()) " · secure" else ""}${if (second != null) " · second provider" else ""} · backup addresses ${settings["backups"].asList().size} · clock offset ${(i?.clockSkew ?: 0) / 1000} s",
+            "Account: ${i?.status ?: "?"} · streams ${i?.activeConnections ?: "?"} of ${i?.maxConnections ?: "?"} · ${if (fromFile) "playlist file" else if (l.raw.fromPlaylist) "playlist" else "account"}${if (secureAddress.isNotEmpty()) " · secure" else ""}${if (second != null) " · second provider" else ""} · backup addresses ${settings["backups"].asList().size} · clock offset ${(i?.clockSkew ?: 0) / 1000} s",
             "Library: %,d channels, %,d movies, %,d series · shown %,d/%,d/%,d · updated ${(System.currentTimeMillis() - l.raw.savedAt) / 60_000} min ago".format(l.raw.channels.size, l.raw.movies.size, l.raw.series.size, l.channels.size, l.movies.size, l.series.size),
             "Film details known: ${learner.book.size} · own guide ${if (ownGuides.on) "on, ${ownGuides.data?.map?.size ?: 0} channels" else "off"} · profiles ${profiles().size}${if (profile.kids) " (kids now)" else ""} · PIN ${if (saved.hasPin) "set" else "off"}",
             "Settings: live ${settings.str("liveFmt").ifEmpty { "auto" }} · versions ${p.str("verAsk").ifEmpty { "ask" }}/${p.str("verLang").ifEmpty { "any" }}/${p.str("verQuality").ifEmpty { "4k" }} · picture ${p.str("picMode").ifEmpty { "fit" }}")

@@ -46,7 +46,7 @@
         android:label="@string/app_name"
         android:largeHeap="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Reelbox"
+        android:theme="@style/Theme.StreamMe"
         android:usesCleartextTraffic="true">
 
         <activity
@@ -77,7 +77,7 @@
 
         <!-- The player is its own task so it can keep playing in a picture-in-picture window -->
         <activity
-            android:name=".PlayerActivity"
+            android:name=".player.PlayerActivity"
             android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:excludeFromRecents="true"
@@ -87,39 +87,39 @@
             android:screenOrientation="sensorLandscape"
             android:supportsPictureInPicture="true"
             android:taskAffinity="app.streamme.player"
-            android:theme="@style/Theme.Reelbox.Player" />
+            android:theme="@style/Theme.StreamMe.Player" />
         <!-- multi-view (Beta): two to four channels at once -->
         <activity
-            android:name=".MultiViewActivity"
+            android:name=".player.MultiViewActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.Reelbox.Player" />
-        <receiver android:name=".ReminderReceiver" android:exported="false" />
-        <receiver android:name=".BootReceiver" android:exported="true">
+            android:theme="@style/Theme.StreamMe.Player" />
+        <receiver android:name=".player.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".player.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
-        <receiver android:name=".StreamMeWidget" android:exported="true" android:label="StreamMe">
+        <receiver android:name=".player.StreamMeWidget" android:exported="true" android:label="StreamMe">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
-        <service android:name=".EpisodeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
-        <service android:name=".PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-        <service android:name=".RecordService" android:exported="false" android:foregroundServiceType="dataSync" />
-        <receiver android:name=".RecordReceiver" android:exported="false" />
-        <receiver android:name=".DownloadReceiver" android:exported="true">
+        <service android:name=".player.EpisodeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".player.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".player.RecordService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".player.RecordReceiver" android:exported="false" />
+        <receiver android:name=".player.DownloadReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
 
         <!-- casting to a Chromecast uses Google's own media receiver -->
-        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="app.reelbox.CastOptionsProvider" />
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="app.streamme.player.CastOptionsProvider" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

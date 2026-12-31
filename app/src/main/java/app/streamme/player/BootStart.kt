@@ -1,5 +1,6 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.MainActivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -10,7 +11,7 @@ import android.provider.Settings
 /**
  * Start with the TV box (beta, off unless you turn it on). Android 10 and newer only let an app open
  * itself at start-up when it may "display over other apps", so StreamMe asks for that first. Some TV boxes
- * have no screen for that permission at all; then this can't work, and the page says so.
+ * have no screen for that permission at all; then this can't work, and StreamMe says so.
  */
 object BootStart {
     private fun prefs(c: Context) = c.getSharedPreferences("boot", Context.MODE_PRIVATE)

@@ -7,7 +7,7 @@ import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import app.reelbox.PlaySession
+import app.streamme.player.PlaySession
 import app.streamme.AppModel
 import app.streamme.ChannelList
 import app.streamme.Stage
@@ -127,6 +127,7 @@ abstract class Screens {
         app.saved.started(mapOf("key" to "movie:7", "k" to "movie", "id" to "7", "name" to "x"), 2400.0, 6700.0)
         app.saved.started(mapOf("key" to "ep:9001", "k" to "ep", "id" to "9001", "name" to "x", "seriesId" to "4", "label" to "S1:E2"), 900.0, 2700.0); app.touch()
         assertEquals(2, app.mine.goOn.size)
+        app.store["tips"] = Page.entries.map { it.name }.filter { it != "LIST" }
         shot("02-home")
         val c = app.catalog!!; assertEquals(3, c.collection(app.library!!.title("movie:7")!!).size); assertTrue(c.genreRows(Kind.SERIES).isEmpty()); assertTrue(app.surprise(app.library!!.movies) == Unit); settle(600, 10); assertTrue(app.overlays.singleOrNull() is Overlay.Details); app.overlays.clear(); settle(300)
         app.go(Page.LIVE); settle(3000, 40); shot("03-live"); app.go(Page.GUIDE); settle(3000, 40); shot("04-guide"); app.go(Page.MOVIES); shot("05-movies"); app.go(Page.LIST); shot("06-mylist")

@@ -1,5 +1,7 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
+import app.streamme.MainActivity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -27,7 +29,7 @@ object Episodes {
     private const val CHANNEL = "episodes"
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("episodes", Context.MODE_PRIVATE)
 
-    /** From the page: {"api": ".../player_api.php?username=..&password=..", "items": [{"id","name","count"}]} */
+    /** {"api": ".../player_api.php?username=..&password=..", "items": [{"id","name","count"}]} */
     fun watch(ctx: Context, json: String) {
         val o = JSONObject(json)
         val p = prefs(ctx)

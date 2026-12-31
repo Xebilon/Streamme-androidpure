@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
-import app.reelbox.BuildConfig
+import app.streamme.BuildConfig
 import app.streamme.core.*
 import java.io.File
 import java.io.IOException

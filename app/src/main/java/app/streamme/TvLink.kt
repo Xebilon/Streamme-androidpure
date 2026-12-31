@@ -3,7 +3,7 @@ package app.streamme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.reelbox.Remote
+import app.streamme.player.Remote
 import app.streamme.core.*
 import app.streamme.ui.Overlay
 import kotlin.coroutines.resume

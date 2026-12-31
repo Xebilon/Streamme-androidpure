@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Reelbox"
+rootProject.name = "StreamMe"
 include(":app")

@@ -10,10 +10,10 @@ plugins {
 // Test builds are always build 1, so a real release can be installed over them.
 val buildNumber = (System.getenv("STREAMME_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
 // The version people see: 2.0 for a new main version, 2.1 for smaller changes, 2.1a for fixes (in version.txt)
-val versionText = rootProject.file("version.txt").readText().trim()
+val versionText = rootProject.file("version.txt").readText().trim() + if (System.getenv("STREAMME_BUILD") != null) "-test" else ""
 
 android {
-    namespace = "app.reelbox"
+    namespace = "app.streamme"
     compileSdk = 36
 
     defaultConfig {
@@ -31,7 +31,7 @@ android {
     // One fixed key, so every new build can be installed over the previous one.
     // It is in this repository on purpose: anyone who builds StreamMe can install over their own copy.
     signingConfigs {
-        create("reelbox") {
+        create("streamme") {
             storeFile = file("reelbox.keystore")
             storePassword = "reelbox-sideload"
             keyAlias = "reelbox"
@@ -42,10 +42,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("reelbox")
+            signingConfig = signingConfigs.getByName("streamme")
         }
         debug {
-            signingConfig = signingConfigs.getByName("reelbox")
+            signingConfig = signingConfigs.getByName("streamme")
         }
     }
 

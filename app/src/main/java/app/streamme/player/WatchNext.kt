@@ -1,6 +1,5 @@
-package app.reelbox
+package app.streamme.player
 
-import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -56,5 +55,4 @@ object WatchNext {
         try { find(c, key)?.let { c.contentResolver.delete(TvContractCompat.buildWatchNextProgramUri(it), null, null) } } catch (_: Exception) {}
     }
 
-    @Suppress("unused") private fun uriOf(id: Long) = ContentUris.withAppendedId(TvContractCompat.WatchNextPrograms.CONTENT_URI, id)
 }

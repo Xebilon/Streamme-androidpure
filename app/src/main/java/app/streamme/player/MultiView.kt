@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import android.app.AlertDialog
 import android.graphics.Color
@@ -27,7 +27,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import org.json.JSONObject
 
-/** what the page hands to multi-view, and where "watch it on its own" goes back to */
+/** what the app hands to multi-view, and where "watch it on its own" goes back to */
 object MultiSession {
     @Volatile var payload: String? = null
     @Volatile var onWatch: ((String) -> Unit)? = null

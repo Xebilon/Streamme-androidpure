@@ -1,6 +1,6 @@
 package app.streamme.ui
 
-import app.reelbox.Recorder
+import app.streamme.player.Recorder
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -22,7 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.reelbox.SetupServer
+import app.streamme.player.SetupServer
 import app.streamme.AppModel
 import app.streamme.Updates
 import app.streamme.core.*
@@ -210,15 +210,15 @@ object Texts {
         "What StreamMe is" to "StreamMe is a media player. It has no channels, films, series, playlists or guides of its own, and it doesn’t host, sell, link to or recommend any. Nothing to watch comes with it.",
         "Your own sources" to "You sign in with an account or a playlist you already have, from a provider you chose yourself. StreamMe isn’t made, approved or paid by any provider, and it isn’t responsible for what a provider offers, how well it works or whether it keeps working.",
         "Your responsibility" to "Only play content you have the right to watch, and follow the law where you live. Using StreamMe with sources that break copyright is not allowed under these terms.",
-        "Names and pictures" to "Titles, posters, descriptions and guides come from your provider. Names of channels and streaming services appear only because they are in your provider’s lists. They belong to their owners, who have nothing to do with StreamMe.",
+        "Names and pictures" to "Titles, posters, descriptions and guides come from your provider, or from a guide address you add yourself. Names of channels and streaming services appear only because they are in your provider’s lists. They belong to their owners, who have nothing to do with StreamMe.",
         "Free, and as it is" to "StreamMe is free, open-source software under the GNU General Public License version 3. It comes as it is, without any warranty. As far as the law allows, its authors aren’t liable for any loss or damage from using it.",
         "Privacy" to "StreamMe has no servers of its own and collects nothing. See Privacy for what it connects to.",
         "Rights holders" to "StreamMe hosts nothing, so there is nothing in it to take down. If you think StreamMe’s own code, texts or pictures infringe your rights, open an issue on GitHub.",
-        "Changes" to "The latest version of these terms is in the GitHub repository. Version 2 · 29 December 2026")
+        "Changes" to "The latest version of these terms is in the GitHub repository. Version 2 · 31 December 2026")
     private val PRIVACY = listOf(
         "Nothing is collected" to "StreamMe has no servers of its own, no accounts, no ads and no tracking. Your settings, lists and history stay on your device.",
         "What it connects to" to "Your provider’s server, and the picture addresses in your provider’s lists. GitHub, to look for a new version. TheIntroDB, for the intro and recap times of the episode you watch (only the series’ TMDB number and the season and episode number are sent).",
-        "Only if you use them" to "A Chromecast plays the stream straight from your provider over your network, using Google Play services on the phone. Setting up a TV from a phone sends your sign-in to the TV over your home network only.",
-        "Your sign-in" to "Your provider address, username and password are kept on this device only, and sent only to your provider.")
+        "Only if you turn them on or use them" to "Your own guide addresses (XMLTV) are only downloaded from. A second provider you add is asked the same things as your main one. Subtitles from the internet: SubDL and OpenSubtitles, with your own keys, are sent only the title’s name, year, TMDB number, season and episode. A Chromecast plays the stream straight from your provider over your network, using Google Play services on the phone. Play on your TV and setting up a TV from a phone stay on your home network.",
+        "Your sign-in" to "Your provider address, username and password are kept on this device only, and sent only to your provider. The same goes for a second provider and for your subtitle site keys: each is sent only to its own site.")
     private val LICENCES = listOf("StreamMe" to "GNU GPL 3.0 · github.com/${Updates.REPO}", "AndroidX, Jetpack Compose and Media3 (ExoPlayer)" to "Apache 2.0", "Coil" to "Apache 2.0", "Kotlin coroutines" to "Apache 2.0", "Jellyfin Media3 FFmpeg decoder, with FFmpeg" to "GNU GPL 3.0 · FFmpeg: GNU LGPL 2.1 or later", "libVLC (VideoLAN)" to "GNU LGPL 2.1 or later", "ZXing" to "Apache 2.0", "Google Play services (Cast)" to "Google’s own terms")
 }

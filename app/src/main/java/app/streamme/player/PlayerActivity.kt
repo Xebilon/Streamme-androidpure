@@ -1,5 +1,7 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
+import app.streamme.BuildConfig
 import android.app.AlertDialog
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
@@ -71,7 +73,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
     companion object {
         /** formats that go straight to the VLC engine */
         private val VLC_FIRST = setOf("avi", "wmv", "flv", "divx", "xvid", "rmvb", "rm", "vob", "mpg", "mpeg", "asf", "3gp", "ogm")
-        private const val ACTION_PIP = "app.reelbox.PIP_CONTROL"
+        private const val ACTION_PIP = "app.streamme.PIP_CONTROL"
         private const val EXTRA_CMD = "cmd"
         private const val CMD_TOGGLE = 1
         private const val CMD_NEXT = 2
@@ -404,7 +406,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         Epg.api = if (o.isNull("epgApi")) null else o.optString("epgApi").takeIf { it.startsWith("http") }
         tsBase = if (o.isNull("tsBase")) null else o.optString("tsBase").takeIf { it.startsWith("http") }
         Epg.skew = o.optLong("skew", 0)
-        // your own guide (XMLTV) for these channels, from the page
+        // your own guide (XMLTV) for these channels
         val xm = o.optJSONObject("xmltv")
         Epg.backup = if (xm == null) emptyMap() else xm.keys().asSequence().associateWith { k ->
             val a = xm.optJSONArray(k)

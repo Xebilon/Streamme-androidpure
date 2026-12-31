@@ -1,5 +1,6 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.BuildConfig
 import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager

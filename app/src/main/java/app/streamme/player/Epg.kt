@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import android.os.Handler
 import android.os.Looper
@@ -27,12 +27,12 @@ object Epg {
     private class Entry(val at: Long, val list: List<Prog>)
 
     var api: String? = null          // ".../player_api.php?username=..&password=..", or null with a playlist file
-    var userAgent: String = "Reelbox"
+    var userAgent: String = "StreamMe"
     /** server clock minus device clock (cheap TV boxes are often off) */
     var skew: Long = 0
     fun now(): Long = System.currentTimeMillis() + skew
 
-    /** your own guide (XMLTV), from the page: for channels your provider has nothing for, and ones you chose it for */
+    /** your own guide (XMLTV): for channels your provider has nothing for, and ones you chose it for */
     @Volatile var backup: Map<String, List<Prog>> = emptyMap()
     @Volatile var forced: Set<String> = emptySet()
     fun hasBackup(ch: String) = backup.containsKey(ch)

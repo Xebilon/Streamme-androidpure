@@ -1,5 +1,7 @@
-package app.reelbox
+package app.streamme.player
 
+import app.streamme.R
+import app.streamme.MainActivity
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -65,10 +67,6 @@ object Recorder {
         val base = usb ?: vols.firstOrNull() ?: c.filesDir
         return File(base, "streamme/rec").apply { mkdirs() }
     }
-    fun hasUsb(c: Context): Boolean = try {
-        c.getExternalFilesDirs(Environment.DIRECTORY_MOVIES).drop(1).filterNotNull().any { v -> Environment.getExternalStorageState(v) == Environment.MEDIA_MOUNTED && Environment.isExternalStorageRemovable(v) }
-    } catch (_: Exception) { false }
-
     /** json: id, key, title, ch, start, end, live (the stream), arc (the catch-up address, or ""), where, maxCons */
     fun add(c: Context, json: String): Boolean {
         val o = JSONObject(json)
@@ -85,7 +83,7 @@ object Recorder {
         return true
     }
 
-    /** the list for the page: newest first */
+    /** the list: newest first */
     fun list(c: Context): String {
         val a = load(c)
         for (i in 0 until a.length()) {
@@ -119,7 +117,7 @@ object Recorder {
         else o.optLong("start") - PRE
 
     private fun pending(c: Context, id: String): PendingIntent =
-        PendingIntent.getBroadcast(c, ("rec:$id").hashCode(), Intent(c, RecordReceiver::class.java).setAction("app.reelbox.RECORD:$id").putExtra("id", id),
+        PendingIntent.getBroadcast(c, ("rec:$id").hashCode(), Intent(c, RecordReceiver::class.java).setAction("app.streamme.RECORD:$id").putExtra("id", id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     fun schedule(c: Context, o: JSONObject, at0: Long = whenToStart(o)) {

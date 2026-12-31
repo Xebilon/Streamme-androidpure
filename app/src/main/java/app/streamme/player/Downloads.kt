@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import android.app.DownloadManager
 import android.content.BroadcastReceiver

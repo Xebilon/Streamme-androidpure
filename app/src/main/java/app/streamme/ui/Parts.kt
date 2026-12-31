@@ -327,7 +327,7 @@ fun Logo(url: String, name: String, modifier: Modifier = Modifier.size(48.dp, 36
     } }
 
 @Composable
-fun SunLogo(size: Dp, modifier: Modifier = Modifier) = Image(androidx.compose.ui.res.painterResource(app.reelbox.R.drawable.ic_launcher_foreground), "StreamMe", modifier.size(size).scale(1.5f))
+fun SunLogo(size: Dp, modifier: Modifier = Modifier) = Image(androidx.compose.ui.res.painterResource(app.streamme.R.drawable.ic_launcher_foreground), "StreamMe", modifier.size(size).scale(1.5f))
 @Composable
 fun WordMark(size: TextUnit) = Row { Label("Stream", size = size, weight = FontWeight.ExtraBold, lines = 1); Label("Me", size = size, weight = FontWeight.ExtraBold, color = LocalPalette.current.accent, lines = 1) }
 

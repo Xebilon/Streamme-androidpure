@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme.player
 
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream

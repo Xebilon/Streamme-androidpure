@@ -51,10 +51,16 @@ class AndroidHttp : Http {
         try {
             val code = c.responseCode
             if (code !in 200..299) throw HttpStatus(code)
-            Counted(c.inputStream, job, onBytes).reader(Charsets.UTF_8).buffered(32 * 1024).use(read)
+            unzipped(Counted(c.inputStream, job, onBytes)).reader(Charsets.UTF_8).buffered(32 * 1024).use(read)
         } catch (e: IOException) {
             if (job.isCancelled) throw kotlinx.coroutines.CancellationException("Stopped") else throw e
         } finally { stop.dispose(); c.disconnect() }
+    }
+
+    /** guides often come as a .gz file */
+    private fun unzipped(i: InputStream): InputStream {
+        val b = i.buffered(32 * 1024); b.mark(2); val zip = b.read() == 0x1f && b.read() == 0x8b; b.reset()
+        return if (zip) java.util.zip.GZIPInputStream(b, 32 * 1024) else b
     }
 
     private fun open(first: String): HttpURLConnection {

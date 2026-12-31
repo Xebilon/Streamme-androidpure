@@ -1,4 +1,4 @@
-package app.reelbox
+package app.streamme
 
 import android.Manifest
 import android.content.Intent
@@ -22,8 +22,8 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
-import app.streamme.AppModel
-import app.streamme.Device
+import app.streamme.player.Cast
+import app.streamme.player.Diag
 import app.streamme.ui.StreamMe
 import app.streamme.ui.themeOf
 import coil3.ImageLoader
