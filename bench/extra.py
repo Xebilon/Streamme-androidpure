@@ -70,3 +70,12 @@ if P == 'anr':
         for f in sh('ls /data/anr').split():
             x = sh(f'cat /data/anr/{f}', 90); say('FILE', f, len(x), re.search(r'Cmd line: (.*)', x)[1] if 'Cmd line' in x else ''); i = x.find('"main"'); print(x[:900] if i < 0 else x[i:i + 5200]); print('\n'.join(y[:160] for y in adb('logcat', '-d', '-v', 'time').splitlines() if 'ANR in' in y or 'Reason:' in y or 'Load:' in y)[-900:])
         sh('rm -rf /data/anr/*')
+if P == 'real':
+    import urllib.request
+    B = 'https://github.com/Xebilon/Streamme-androidpure/releases/download/'
+    for u, f in ((B + 'build-2/StreamMe-1.0.apk', '/tmp/r10.apk'), (B + 'build-3/StreamMe-1.1.apk', '/tmp/r11.apk')): urllib.request.urlretrieve(u, f)
+    api = sh('getprop ro.build.version.sdk').strip(); say(sh('getprop ro.product.cpu.abilist').strip()); sh(f'pm uninstall {PKG}')
+    def put(f): r = run(['adb', 'install', '-r', f], 400); return (r.stdout + r.stderr).strip()[-160:]
+    def ver(): return ' '.join(sh(f'dumpsys package {PKG} | grep -E "versionName|versionCode|firstInstall"').split())
+    say('RESULT real', api, '1.0:', put('/tmp/r10.apk'), ver()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('runs 1.0', bool(pid()), texts()[:8]); a = sh(f'ls -la /data/data/{PKG}/files | head -5'); sh(f'am force-stop {PKG}; echo kept > /data/data/{PKG}/files/mark.txt')
+    say('RESULT real', api, '1.1 over 1.0:', put('/tmp/r11.apk'), ver()); say('RESULT real kept:', sh(f'cat /data/data/{PKG}/files/mark.txt').strip()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('RESULT real runs 1.1', bool(pid()), texts()[:10]); shot('real11', 400); say('RESULT real 1.0 over 1.1:', put('/tmp/r10.apk')); say(check_crash('real'))
