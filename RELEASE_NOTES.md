@@ -1,4 +1,4 @@
-**Ask StreamMe** in version **1.2** knows most of your films within a minute, instead of reading them one by one for weeks.
+**Ask StreamMe** in version **1.2** knows most of your films within a minute or two, instead of reading them one by one for weeks.
 
 ### Ask StreamMe and the filters
 - **A ready-made film list.** StreamMe downloads a list with genres, year, length, director, actors and subjects of about 280,000 films (17 MB, once a month) and matches it with your library on your device. Nothing about your films is sent anywhere. The list is made from Wikidata, which is free for everyone.
