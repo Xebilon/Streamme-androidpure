@@ -39,14 +39,18 @@ if P == 'watch':
         say('SAMPLES', what, len(rows)); print('\n'.join(rows), flush=True)
 if P == 'guide':
     def turn(n): sh(f'settings put system accelerometer_rotation 0; settings put system user_rotation {n}'); time.sleep(4)
-    def count(what): x = texts(); say('RESULT guide', what, 'no guide info:', sum(y == 'No guide info' for y in x), '| own guide:', sum('Own guide' in y for y in x), '| channels:', sum('Channel' in y for y in x), x[14:30])
+    def count(what, pat): x = texts(); say('RESULT guide', what, 'no guide info:', sum(y == 'No guide info' for y in x), '| programmes:', sum(bool(re.search(pat, y)) for y in x), x[:40])
+    sh('settings put secure immersive_mode_confirmations confirmed')
     for w in ('old', 'release'):
         for u in ('stale', 'late'):
+            pat = 'Own guide' if u == 'stale' else 'River|Mountain|City|Garden|Night|Summer|Winter|House|Road|Ocean|Forest|Island|Kingdom|Letter|Promise|Shadow|Mirror|Journey|Station|Bridge'
             sh(f'pm uninstall {PKG}'); run(['adb', 'install', '-r', '-d', f'/tmp/app/app-{w}.apk'], 300); turn(0); signin(u); bench('notour')
             if u == 'stale': bench('feat|xmltv|1'); time.sleep(1); t = uptime(); bench('ownguide|' + HOST + '/guide.xml.gz'); say(log.wait('ownguide', 60, t - 300)); stop(); start(); log.wait('home-shown', 40); time.sleep(3)
-            bench('closeall'); bench('page|GUIDE'); time.sleep(9); sh('input swipe 500 1500 500 500 500; input swipe 500 1500 500 500 500'); time.sleep(7); count(f'{w} {u} upright'); shot(f'{w}-{u}-upright', 400)
-            turn(1); time.sleep(6); shot(f'{w}-{u}-sideways', 640); turn(0); bench('page|LIVE'); time.sleep(4); sh('input swipe 500 1500 500 500 500; input swipe 500 1500 500 500 500'); time.sleep(8); count(f'{w} {u} channels'); shot(f'{w}-{u}-channels', 400)
-            bench('play|live:30'); log.wait('playing', 30); time.sleep(4); sh('input tap 540 300'); time.sleep(3); shot(f'{w}-{u}-player', 640); say('crash', check_crash('guide')); key(4, 4, wait=1); stop()
+            bench('closeall'); bench('page|GUIDE'); time.sleep(5)
+            for _ in range(7): sh('input swipe 500 1700 500 500 700')
+            time.sleep(8); count(f'{w} {u} list', pat); shot(f'{w}-{u}-list', 400)
+            bench('play|live:30'); log.wait('playing', 30); time.sleep(4); sh('input tap 700 300'); time.sleep(2); count(f'{w} {u} player', pat); shot(f'{w}-{u}-player', 700)
+            sh('input tap 700 300'); time.sleep(5); sh('input keyevent 21'); time.sleep(6); count(f'{w} {u} player list', pat); shot(f'{w}-{u}-plist', 700); say('crash', check_crash('guide')); key(4, 4, wait=1); stop()
 if P == 'multi':
     setup(); signin('small'); TV = E.get('TV') == '1'; bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(4); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); tap('^Multi-view'); time.sleep(4)
     key(22, wait=1)

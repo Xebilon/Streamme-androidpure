@@ -8,35 +8,5 @@
   "core": 0,
   "ram": 0,
   "heap": ""
- },
- {
-  "run": "extra",
-  "part": "guide",
-  "name": "and11-guide",
-  "api": 30,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "a",
-  "name": "and14-a",
-  "api": 34,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "d",
-  "name": "and15-d",
-  "api": 35,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
  }
 ]
