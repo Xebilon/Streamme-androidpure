@@ -78,6 +78,7 @@ private fun SignIn(app: AppModel) {
     val p = LocalPalette.current
     var server by rememberSaveable { mutableStateOf(app.lastServer) }; var user by rememberSaveable { mutableStateOf(app.lastUser) }; var pass by rememberSaveable { mutableStateOf("") }; var remember by rememberSaveable { mutableStateOf(true) }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) app.openPlaylist(uri, fileName(app, uri)) }
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) app.pickBackup(uri) { b -> if (b.server.startsWith("http")) { server = b.server; user = b.user } } }
     val go = { app.signIn(server, user, pass, remember) }
     var agreed by remember { mutableStateOf(app.store["terms"].let { (it as? Number)?.toInt() ?: 0 } >= 2) }
     if (!agreed) { SignInCard { FirstStart { app.store["terms"] = 2L; agreed = true } }; return }
@@ -88,6 +89,10 @@ private fun SignIn(app: AppModel) {
         }
         Label("Sign in", Modifier.padding(top = if (app.tv) 8.dp else 20.dp), if (app.tv) 20.sp else 24.sp, weight = FontWeight.Bold)
         Muted("Use the details from your IPTV provider.", Modifier.padding(bottom = 16.dp))
+        app.waiting?.let { w -> val own = w.about.server.startsWith("http")
+            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).background(p.accent.copy(alpha = .12f), RoundedCornerShape(8.dp)).border(1.dp, p.accent.copy(alpha = .4f), RoundedCornerShape(8.dp)).padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Label("Your backup" + if (w.about.date.isEmpty()) "" else " from ${w.about.date}", size = 14.sp, weight = FontWeight.Bold); Muted((if (own) "Type your password and sign in." else "Open your playlist file again.") + " Your profiles, My List, history and settings then come back by themselves.", size = 13.sp) }
+                IconBtn(Icons.x, "Don’t use the backup", size = 34.dp) { app.waiting = null } } }
         if (app.signInError.isNotEmpty()) Label(app.signInError, Modifier.fillMaxWidth().padding(bottom = 14.dp).background(p.live.copy(alpha = .1f), RoundedCornerShape(8.dp)).border(1.dp, p.live.copy(alpha = .35f), RoundedCornerShape(8.dp)).padding(12.dp), 14.sp, if (p.light) Color(0xFFA01624) else Color(0xFFFFC2C8))
         Field(server, { v ->
             // a whole playlist link fills in the rest by itself
@@ -102,6 +107,9 @@ private fun SignIn(app: AppModel) {
         if (!app.tv) Label("Tip: paste your full playlist link (the one with get.php?username=…) into Server and the rest fills in by itself.", Modifier.padding(top = 12.dp), 12.5.sp, p.dim)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
             Muted("Have a playlist file?"); Label("Open an M3U file", Modifier.press { try { file.launch("*/*") } catch (_: Exception) { app.toast("This device has no file picker.") } }.padding(8.dp), 14.sp, p.accent, FontWeight.SemiBold)
+        }
+        if (app.waiting == null) Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+            Muted("Have a backup?"); Label("Restore it here", Modifier.press { try { backup.launch("*/*") } catch (_: Exception) { app.toast(if (app.tv && app.has("tvSetup")) "This device has no file picker. Use “Set up from your phone” instead." else "This device has no file picker.") } }.padding(8.dp), 14.sp, p.accent, FontWeight.SemiBold)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.Center) { for ((t, k) in listOf("Terms of use" to "terms", "Privacy" to "privacy")) Label(t, Modifier.press { app.open(Overlay.Reading(t, k)) }.padding(8.dp), 12.5.sp, p.accent, FontWeight.SemiBold) }
     }

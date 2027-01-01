@@ -87,7 +87,7 @@ You can also copy the APK to the box with a USB stick or an app such as *Send Fi
 
 ## Coming from the older StreamMe app
 
-This app has its own app ID (`app.streamme`), so it installs next to the older one. To bring your things over: in the older app choose **Settings → App → Save backup**, sign in here with the same account, and choose **Settings → App → Restore from file**. Your profiles, My List, history, categories and settings come along.
+This app has its own app ID (`app.streamme`), so it installs next to the older one. To bring your things over: in the older app choose **Settings → App → Save backup**, and pick that file here on the sign-in screen (*Have a backup? Restore it here*), or later with **Settings → App → Restore from file**. Your profiles, My List, history, categories and settings come along.
 
 ## First start
 
@@ -138,7 +138,7 @@ Tap a group to open it.
 - **Customize Home:** hide rows or change their order, for each profile.
 - Home with a rotating banner, **Continue watching** (including the next episode), **On now**, **Because you watched…**, **New episodes**, **Top rated**, **From Netflix / Disney+ / Apple TV+…** and genre rows.
 - **Advanced filters** on Movies and Series: **genre** (pick several, or rule one out), **released** (a quick span like *1980s* or *last 2 years*, or any years *from* and *to*), **length**, **with an actor or director**, language (Swedish speech, Swedish subtitles, Nordic, English), quality, rating, streaming service and *not watched yet*. They use each title's own details, not the names of its categories. Series have them in your provider's list. For films StreamMe downloads a **film list** once a month (about 17 MB: genres, year, length, director, actors and subjects of some 280,000 films, made from [Wikidata](https://www.wikidata.org)) and matches it with your library on the device. Films that aren't in it are looked up at your provider little by little: the ones your filter or question is about first, slowly while you watch, and while the device charges if you leave *Look up films while you sleep* on.
-- **Ask StreamMe:** say or type what you'd like to watch, like *"a funny film from the 90s"*, *"films like Alien"*, *"with Tom Cruise"*, *"by Ridley Scott"*, *"thrillers between 1985 and 1995"*, *"short comedies"* or *"films about sharks"*, then narrow it down: *only series*, *newer*, *something else*, *not scary*. *Like* a title finds titles with the same genres first (it looks the title up if it has to), then the same director and actors, about the same years. It understands genres, moods, years and spans, languages, ratings, length, people, story words and titles in your library. It all happens on the device, and nothing is sent anywhere.
+- **Ask StreamMe:** say or type what you'd like to watch, like *"a funny film from the 90s"*, *"films like Alien"*, *"with Tom Cruise"*, *"by Ridley Scott"*, *"thrillers between 1985 and 1995"*, *"short comedies"*, *"Star Wars"* or *"films about sharks"*, then narrow it down: *only series*, *newer*, *something else*, *not scary*. *Like* a title finds titles with the same genres first (it looks the title up if it has to), then the same director and actors, about the same years. It understands genres, moods, years and spans, languages, ratings, length, people, story words and titles in your library. It all happens on the device, and nothing is sent anywhere.
 - **Surprise me** picks a well-rated title you haven't seen, leaning towards the genres you watch most.
 - **Search** that tolerates typos and spaces (*tv4* finds both *TV4* and *TV 4*), remembers recent searches, matches original titles and supports **voice search** on remotes with a microphone. It also finds **programmes in the TV guide** of your channels.
 - Hold any poster (Menu key on a TV) for **My List**, **Mark as watched**, **Hide this title** and more.
@@ -222,7 +222,7 @@ Tap a group to open it.
 - **Profiles** with their own My List, history and categories. **Kids profiles** show children's categories only; you can choose exactly which, and settings in a kids profile need your PIN.
 - **Parental PIN** for adult and other locked categories. Adult categories are found automatically.
 - **New-episode notifications** for series you follow or have watched.
-- **Backup and restore** of profiles, lists, history and settings to a file.
+- **Backup and restore** of profiles, lists, history and settings to a file. On a new device you can pick the file on the sign-in screen (*Have a backup? Restore it here*): it fills in the server and username, and everything comes back once you've typed your password.
 - The interface is in **English**. Dates and times follow your device's region (a 24-hour clock in Sweden), and StreamMe still understands Swedish in your provider's lists, such as *Svenskt tal* or a *Komedi* category.
 - **Text size** for TV screens across the room.
 
@@ -358,6 +358,7 @@ These were confirmed on real devices in the older app: **sound with the screen o
 | **Cast to a Chromecast** | Not yet tried with a real Chromecast. Some files can't be cast (a Chromecast doesn't play AVI, and most can't play MKV), and StreamMe says so. | Turn off *Cast to a Chromecast* to hide the button. |
 | **Remember the picture per title** | Keeps Fit, Zoom, Stretch, 16:9 or 4:3 for each channel, film and series. | Pick *Fit* again in the player, or turn off *Remember the picture per title*. |
 | **Offline notice** | It could show by mistake on some networks, such as wired TV boxes or hotel Wi-Fi. | Turn off *Offline notice*. |
+| **Updating inside the app** | In 1.0 to 1.2a it often couldn't reach GitHub on a shared network, such as mobile data or a VPN. Fixed in 1.3, so you need to install 1.3 by hand once. | The update window says what's wrong and can open the download page. |
 | **Programme reminders** and **New-episode alerts** | Battery saving on some phones (Samsung, Xiaomi, Huawei and others) can delay or block the notifications. | Let StreamMe run without battery limits in Android's settings (Apps → StreamMe → Battery), or turn the feature off. |
 | **Sound and subtitle sync** | It works a little differently in the two playback engines. | Set it back to 0, or switch the player engine in the player's options. |
 | **Switch to the programme when it starts** | Counts down 10 seconds when a programme with a reminder starts, while StreamMe is open. | Press *Stay here*, or turn the feature off. |

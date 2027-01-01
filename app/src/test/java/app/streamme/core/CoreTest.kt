@@ -170,10 +170,23 @@ class CoreTest {
         assertEquals(1, chosen.channels.size); assertEquals(0, chosen.movies.size)
     }
 
+    @Test fun newVersionsAreFoundAlsoWhenOnePlaceSaysNo() = runBlocking {
+        fun one(n: Int, v: String, url: String = "https://github.com/${Releases.REPO}/releases/download/build-$n/StreamMe-$v.apk") = """{"tag_name":"build-$n","name":"StreamMe $v","draft":false,"prerelease":false,"body":"x","assets":[{"name":"StreamMe-$v.apk","browser_download_url":"$url","size":50}]}"""
+        class Web(val answers: List<Any>) : Http { var n = 0; override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (java.io.Reader) -> T): T { assertEquals(Releases.LISTS[n], url); val a = answers[n++]; if (a is Exception) throw a; return read(java.io.StringReader(a as String)) } }
+        val list = "[${one(5, "1.2a")},${one(6, "1.3")},${one(7, "9", "https://evil.example/x.apk")}]"
+        assertEquals(listOf("1.3", "1.2a"), Releases.list(Web(listOf(list))).map { it.version }); assertEquals(6, Releases.list(Web(listOf(HttpStatus(404), list)))[0].build); assertEquals(6, Releases.list(Web(listOf("<html>", list)))[0].build)
+        assertEquals(50L, Releases.list(Web(listOf(list)))[0].size); assertTrue(Releases.list(Web(listOf(list)))[0].from.all { it.startsWith("https://") && it.endsWith("StreamMe-1.3.apk") })
+        try { Releases.list(Web(listOf(java.net.UnknownHostException("x"), HttpStatus(403)))); fail() } catch (e: java.net.UnknownHostException) { assertTrue("DNS" in Releases.why(e)) }
+        assertTrue("403" in Releases.why(HttpStatus(403)))
+    }
+
     @Test fun backupsMoveBetweenApps() {
         val s = saved(); s.toggle("movie:1"); s.store["prefs"] = mapOf("subSize" to "l"); s.store["login"] = mapOf("pass" to "secret")
         val text = s.backup(account, "2026"); assertFalse("secret" in text); assertFalse(account.pass in text)
         val other = saved(); assertEquals(2, other.restore(text)); assertEquals(listOf("movie:1"), other.list()); assertEquals("l", other.store["prefs"].asMap().str("subSize"))
+        Saved.about(text)!!.let { assertEquals(account.server, it.server); assertEquals(account.user, it.user); assertEquals("2026", it.date) }; assertNull(Saved.about("{}")); assertNull(Saved.about("nonsense"))
+        s.store["feat"] = mapOf("xmltv" to true); val third = saved(); third.restore(s.backup(account, "2026")); assertEquals(true, third.store["feat"].asMap()["xmltv"])
+        third.store["feat"] = mapOf("ask" to false); third.restore("""{"app":"StreamMe","v":1,"data":{"xmltvUrls:{acct}":["http://g/x.xml"]}}"""); assertEquals(mapOf("ask" to false, "xmltv" to true), third.store["feat"].asMap())   // an older backup
         assertNull(other.restore("{}")); assertNull(other.restore("nonsense"))
         // one made by the older app: ids are numbers, and it may hold things this app doesn't have
         assertEquals(1, other.restore("""{"app":"StreamMe","v":1,"data":{"hist:{acct}":[{"key":"movie:9","k":"movie","id":9,"pos":100,"dur":1000,"t":5}],"sync":{"url":"x"}}}"""))

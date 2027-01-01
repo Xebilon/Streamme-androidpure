@@ -276,9 +276,23 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
                 Bench.mark("downloaded"); Bench.heap("downloaded")
                 info = r.info; saveInfo(); if (r.missing.isEmpty()) tries.worked(); nowMissing(r.missing)
                 if (!careful || r.library.fromPlaylist) withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
-                Bench.mark("saved"); ready(r.library)
+                Bench.mark("saved"); putBack(); ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
         }
+    }
+    /* a backup picked at the sign-in: it has no password, so it waits until you're signed in */
+    class Waiting(val about: Saved.About, val text: String)
+    var waiting by mutableStateOf<Waiting?>(null)
+    fun pickBackup(uri: Uri, then: (Saved.About) -> Unit) {
+        scope.launch {
+            val text = try { withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }.toString(Charsets.UTF_8) } } catch (e: CancellationException) { throw e } catch (_: Exception) { toast("Couldn’t open that file"); return@launch }
+            val a = withContext(Dispatchers.Default) { Saved.about(text) }; if (a == null) { toast("That file isn’t a StreamMe backup"); return@launch }
+            signInError = ""; waiting = Waiting(a, text); then(a)
+        }
+    }
+    private fun putBack() {
+        val w = waiting ?: return; waiting = null
+        if (saved.restore(w.text) != null) { saveInfo(); api = newApi(); guide = newGuide(); changes++; toast("Backup restored") }
     }
     fun cancelLoading() { loading?.cancel(); stage = Stage.SIGN_IN }
     private fun loader() = Loader({ System.currentTimeMillis() }, ::date) { l -> scope.launch { steps = l } }
@@ -291,7 +305,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
                 store["login"] = mapOf("fileMode" to true, "fileName" to name, "remember" to true); store["terms"] = 2L
                 use(Account("file", name, ""), true)
                 withContext(Dispatchers.IO) { Cache.save(libraryFile(), raw) }
-                ready(raw)
+                putBack(); ready(raw)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = if (e is UserError) "That doesn’t look like a playlist." else "Couldn’t open that file."; stage = Stage.SIGN_IN }
         }
     }
@@ -751,7 +765,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         val n = saved.restore(text)
         if (n == null) { toast("That file isn’t a StreamMe backup"); return }
         profile = saved.profiles(account.user).let { l -> l.firstOrNull { it.id == saved.profile } ?: l[0] }
-        changes++; touch(); rebuildSoon(); toast("Backup restored")
+        changes++; ownGuides.apply(); touch(); rebuildSoon(); toast("Backup restored")
     }
     fun receivedSetup(json: String) {
         val o = Json.parseOrNull(json).asMap(); val a = Account.parse(o.str("server"), o.str("user"), o.str("pass"))

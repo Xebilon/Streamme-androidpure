@@ -86,3 +86,9 @@ jobs:
           body_path: release-body.md
           files: StreamMe-${{ steps.ver.outputs.v }}.apk
           make_latest: true
+
+      - name: Tell the app about it
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/updates.sh "${{ github.repository }}" "StreamMe-${{ steps.ver.outputs.v }}.apk" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"

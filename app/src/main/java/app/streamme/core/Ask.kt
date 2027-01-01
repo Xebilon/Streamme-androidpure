@@ -10,6 +10,8 @@ data class Wish(
     val sort: String = "", val unseen: Boolean = false, val page: Int = 0, val people: List<String> = emptyList(), val length: String = "", val about: List<String> = emptyList(),
     /** words that weren't wishes, but are in titles or stories */
     val words: List<String> = emptyList(),
+    /** a name of two words or more that titles have: "star wars" */
+    val name: String = "",
 )
 
 /**
@@ -22,8 +24,8 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
 
     fun hear(text: String, before: Wish?): Heard {
         var t = " " + Text.squeeze(OTHER.replace(Text.norm(text.replace('’', '\'').replace('`', '\'')), " ")).trim() + " "
-        val follow = before != null && (FOLLOW.containsMatchIn(t) || t.trim().split(' ').size <= 3)
-        val was = if (follow) before!!.copy(words = emptyList()) else Wish()
+        var follow = before != null && (FOLLOW.containsMatchIn(t) || t.trim().split(' ').size <= 3)
+        val onward = before != null && FOLLOW.containsMatchIn(t); var was = if (follow) before!!.copy(words = emptyList()) else Wish()
         fun take(r: Regex): Boolean { val hit = r.containsMatchIn(t); if (hit) t = r.replace(t, " "); return hit }
         fun cut(m: MatchResult) { t = t.replaceRange(m.range, " ") }
 
@@ -33,7 +35,14 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
             val ws = m.groupValues[1].trim().split(' ')
             for (n in minOf(ws.size, 8) downTo 1) { val c = findTitle(ws.take(n).joinToString(" "), q.kind, n < ws.size) ?: continue; q = q.copy(like = c.key); t = t.take(m.range.first) + " " + ws.drop(n).joinToString(" ") + " "; break }
         }
-        cat.personIn(t)?.let { p ->
+        // "star wars", "the harry potter films": a title, before "wars" is taken for a genre and "potter" for a director
+        val said = t; val title = if (q.like.isEmpty() || q.like == was.like) titleIn(t) else null
+        if (title != null) {
+            if (!onward) { follow = false; was = Wish(); q = Wish() }
+            q = q.copy(name = title.key, like = "", page = 0); t = t.replaceFirst(" ${title.said} ", " ")
+        }
+        cat.personIn(t)?.takeIf { p -> ' ' in p.said || left(p.said).isNotEmpty() && !LAST_NAME.find(t.substringBefore(p.said + " "))?.groupValues?.get(1).orEmpty().let { it.isNotEmpty() && left(it).isNotEmpty() } }?.let { p ->
+            if (title == null && !onward) q = q.copy(name = "")
             q = q.copy(people = ((if (follow) q.people else emptyList()) + p.name).distinct())
             Regex("(?:\\b(?:films?|movies?|series)\\s+)?(?:\\b(?:by|with|starring|featuring|directed by)\\s+)?(?<![\\p{L}\\p{N}])" + Regex.escape(p.said) + "(?:'s)?(?![\\p{L}\\p{N}])").find(t)?.let(::cut)
         }
@@ -44,6 +53,7 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         for ((r, g) in MOODS) for (m in r.findAll(t)) (if (NOT.containsMatchIn(t.substring(maxOf(0, m.range.first - 22), m.range.first))) off else on).add(g)
         for ((r, _) in MOODS) t = r.replace(t, " ")
         if (on.isNotEmpty()) q = q.copy(genres = ((if (follow && AND.containsMatchIn(" " + text.trim().lowercase(Locale.ROOT))) q.genres else emptyList()) + on).distinct())
+        if (on.isNotEmpty() && title == null && !onward) q = q.copy(name = "")
         val not = (q.not.filter { it !in on } + off).distinct(); q = q.copy(not = not, genres = q.genres.filter { it !in not })
         // years
         var from = q.from; var to = q.to; var sort = q.sort; var span = false
@@ -76,6 +86,27 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         val unknown = known(t)
         return Heard(q, unknown, unknown.isNotEmpty() && q.copy(page = 0) == was.copy(page = 0))
     }
+    private class Named(val said: String, val key: String) { var starts = 0; var has = 0 }
+    /** what's left of [t] when every wish in it is taken out */
+    private fun left(t: String): List<String> { var x = " $t "; for (r in WISHES) x = r.replace(x, " "); return known(x) }
+    /** the longest run of two words or more that is a title, or begins one, or stands in one: "star wars", "lord of the rings" */
+    private fun titleIn(t: String): Named? {
+        val ws = t.trim().split(' '); val all = ArrayList<Named>()
+        for (n in minOf(ws.size, 8) downTo 1) for (i in 0..ws.size - n) {   // (one: "spider-man")
+            val w = ws.subList(i, i + n); val whole = n == ws.size; val said = w.joinToString(" ")
+            if (!whole && (w[0] in STOP || w.last() in STOP) || i > 1 && ws[i - 1] == "in" && ws[i - 2] == "set" || left(said).isEmpty() || listOf(SHORT, LONG, TWO_HOURS, UNSEEN).any { r -> r.find(t)?.value.orEmpty().let { ' ' in it && said in it } }) continue
+            val k = Text.plainKey(said); if (' ' in k) all.add(Named(said, k))
+        }
+        if (all.isEmpty()) return null
+        val first = all.groupBy { it.key.substringBefore(' ') }
+        for (c in cat.all) for ((w, l) in first) if (c.versions.any { w in it.search }) { val k = " " + Text.plainKey(c.name) + " "; for (x in l) if (" ${x.key} " in k) { x.has++; if (k.startsWith(" ${x.key} ") || k.startsWith(" the ${x.key} ")) x.starts++ } }
+        return all.firstOrNull { x ->
+            val w = x.said.split(' '); val odd = w[0] in STOP || w.last() in STOP
+            // "civil war" in the middle of a title doesn't say it's that title: war can be the wish
+            (if (odd) x.starts > 0 else x.starts > 0 || x.has > 0 && left(x.said).size == w.count { it.length > 2 && it !in STOP }) && x.has > cat.titlesWith(x.said)
+        }
+    }
+    private fun rank(c: TitleCard, name: String): Int { val w = name.substringBefore(' '); if (c.versions.none { w in it.search }) return 0; val k = " " + Text.plainKey(c.name) + " "; return if (k.startsWith(" $name ") || k.startsWith(" the $name ")) 2 else if (" $name " in k) 1 else 0 }
     private fun known(t: String) = t.split(' ').filter { w -> w.length > 2 && w !in STOP && !w.all { it.isDigit() } }
 
     fun findTitle(words: String, kind: Kind?, strict: Boolean): TitleCard? {
@@ -99,6 +130,8 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         if (q.min > 0) l = l.filter { it.rating >= q.min }
         if (q.lang.isNotEmpty()) l = l.filter { speaks(it, q.lang) }
         if (q.unseen) l = l.filter { !seen(it) }
+        // in the title, or else in the story
+        if (q.name.isNotEmpty()) { val find = Fact.Finder(q.name); l = l.filter { c -> rank(c, q.name) > 0 || cat.fact(c)?.let { find.anywhere(it) } == true || c.versions.any { it.plot.isNotEmpty() && q.name in Text.norm(it.plot) } } }
         for (p in q.people) { val who = Fact.Finder(p); l = l.filter { c -> cat.fact(c)?.let { who.inNames(it, true) } == true } }
         if (q.length.isNotEmpty()) l = l.filter { x -> val m = if (x.item.kind == Kind.MOVIE) cat.fact(x)?.minutes ?: 0 else 0; m > 0 && when (q.length) { "short" -> m < 95; "long" -> m > 130; else -> m <= 120 } }
         val words = q.about + q.words; if (words.isNotEmpty()) { val find = words.map { Fact.Finder(stem(it)) }; l = l.filter { c -> val f = cat.fact(c); words.indices.all { i -> stem(words[i]) in c.item.search || f != null && find[i].anywhere(f) || c.versions.any { it.plot.isNotEmpty() } } && mentions(c, words) } }
@@ -108,7 +141,7 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         return l.map { x ->
             x to when (q.sort) { "rating" -> x.rating; "new" -> cat.year(x) * 10 + x.item.added / 1e9; "random" -> chance(x)
                 else -> (if (x.rating > 0) x.rating else 6.0) + (if (cat.year(x) >= thisYear - 5) .8 else 0.0) + (if (seen(x)) -2 else 0) + chance(x) * 1.2 }
-        }.sortedByDescending { it.second }.map { it.first }
+        }.sortedByDescending { it.second }.map { it.first }.let { r -> if (q.name.isEmpty()) r else r.sortedByDescending { rank(it, q.name) } }
     }
     private fun speaks(c: TitleCard, code: String) = c.versions.any { v -> if (code in listOf("sv", "en", "nordic")) Library.languageFits(v, code) else v.tidy.langs.any { it in code.split(' ') } }
 
@@ -121,7 +154,7 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
 
     /** films whose details aren't known yet, and that could be what [q] asks for: worth looking up first */
     fun worthAsking(q: Wish, max: Int = 400): List<TitleCard> {
-        if (q.kind == Kind.SERIES) return emptyList()
+        if (q.kind == Kind.SERIES || q.name.isNotEmpty()) return emptyList()   // (a title is found without its details)
         val like = if (q.like.isEmpty()) null else cat.library.title(q.like)?.let { cat.genres(it, true) }; val story = q.about.isNotEmpty() || q.words.isNotEmpty()
         return cat.library.movies.filter { c -> (cat.fact(c) == null || story && !cat.book.asked(c)) && !c.item.tidy.cam && (q.min == 0.0 || c.rating >= q.min) && (q.lang.isEmpty() || speaks(c, q.lang)) &&
             cat.year(c).let { y -> y == 0 || (q.from == 0 || y >= q.from) && (q.to == 0 || y <= q.to) } }
@@ -151,13 +184,14 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
     fun answer(h: Heard): Answer {
         var q = h.wish; var all: List<TitleCard>? = null
         // words it doesn't know as wishes: maybe they're in the titles, stories or names
-        if (h.unknown.isNotEmpty()) { val k = q.copy(words = h.unknown.take(3)); val l = run(k); if (l.isNotEmpty()) { q = k; all = l } }
+        // ("james bond" together first, then the words apart)
+        if (h.unknown.isNotEmpty()) for (w in listOf(listOf(h.unknown.take(3).joinToString(" ")), h.unknown.take(3)).distinct()) { val k = q.copy(words = w); val l = run(k); if (l.isNotEmpty()) { q = k; all = l; break } }
         val lost = "I didn’t catch “${h.unknown.take(3).joinToString(" ")}”. Try a genre or a mood (funny, scary, exciting), years, a language, an actor or director, or “like” and a title you know."
         if (all == null && h.lost) return Answer(lost, emptyList(), null)
         val l = all ?: run(q)
         val at = if (l.isEmpty()) 0 else q.page * PAGE % maxOf(PAGE, l.size); val part = l.drop(at).take(PAGE)
         var text = if (l.isNotEmpty()) (if (part.size < l.size) "Here are ${part.size} of ${n(l.size)} " else if (l.size == 1) "Here is 1 " else "Here are ${l.size} ") + describe(q, l.size) + "."
-            else if (h.unknown.isNotEmpty() && q.genres.isEmpty() && q.like.isEmpty() && q.lang.isEmpty() && q.from == 0 && q.to == 0 && q.people.isEmpty()) lost
+            else if (h.unknown.isNotEmpty() && q.genres.isEmpty() && q.like.isEmpty() && q.lang.isEmpty() && q.from == 0 && q.to == 0 && q.people.isEmpty() && q.name.isEmpty()) lost
             else "I couldn’t find any ${describe(q, 2)}. Try fewer wishes, or other years."
         val needs = q.genres.isNotEmpty() || q.not.isNotEmpty() || q.like.isNotEmpty() || q.people.isNotEmpty() || q.length.isNotEmpty() || q.about.isNotEmpty() || q.words.isNotEmpty()
         if (needs && q.kind != Kind.SERIES && !cat.library.raw.fromPlaylist && l.size < PAGE) {
@@ -174,13 +208,14 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         val what = when { q.kind == Kind.SERIES || q.kind == null && like?.item?.kind == Kind.SERIES -> "series"; q.kind == Kind.MOVIE || like != null -> if (one) "film" else "films"; else -> if (one) "title" else "titles" }
         val d = StringBuilder(listOf(q.langName, q.genres.joinToString(" and ") { it.lowercase(Locale.ROOT) }, what).filter { it.isNotEmpty() }.joinToString(" "))
         if (like != null) { d.append(" like ${like.name}"); cat.genres(like, true).take(3).let { if (it.isNotEmpty()) d.append(" (${it.joinToString(", ") { g -> g.lowercase(Locale.ROOT) }})") } }
+        if (q.name.isNotEmpty()) d.append(" for “${pretty(q.name)}”")
         for (p in q.people) d.append(if (cat.isDirector(p)) " by " else " with ").append(pretty(p))
         val (a, b) = q.from to q.to
         when { a > 0 && b - a == 9 && a % 10 == 0 -> d.append(" from the ${a}s"); a > 0 && a == b -> d.append(" from $a"); a > 0 && b > 0 && a % 10 == 0 && (b + 1) % 10 == 0 -> d.append(" from the ${a}s to the ${b - 9}s")
             a > 0 && b > 0 -> d.append(" from $a to $b"); a > 0 -> d.append(" from $a on"); b > 0 -> d.append(" before ${b + 1}") }
         when (q.length) { "short" -> d.append(" under about an hour and a half"); "long" -> d.append(" over two hours"); "max2" -> d.append(" under two hours") }
         if (q.about.isNotEmpty()) d.append(" about “${q.about.joinToString(" ")}”")
-        if (q.words.isNotEmpty()) d.append(" that mention “${q.words.joinToString(" ")}”")
+        if (q.words.isNotEmpty()) d.append(" that mention${if (one) "s" else ""} “${q.words.joinToString(" ")}”")
         if (q.not.isNotEmpty()) d.append(" without ${q.not.joinToString(" or ") { it.lowercase(Locale.ROOT) }}")
         if (q.min > 0) d.append(" rated ${q.min.toString().removeSuffix(".0")} or more")
         if (q.unseen) d.append(" you haven’t seen")
@@ -205,14 +240,14 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         private val MORE = Regex("\\b(something else|anything else|another one|another|others?|different ones?|different|next|more of (these|that|them)|more)\\b")
         private val LIKE = Regex("\\b(?:like|similar to|such as|same as|in the style of|along the lines of)\\s+(.{2,80}?)\\s*$")
         private val WOULD = Regex("\\b(i'?d|would|i)\\s+$")
-        private val SERIES = Regex("\\b(series|shows?|tv shows?|seasons?|episodes?)\\b"); private val FILMS = Regex("\\b(films?|movies?|cinema)\\b"); private val EITHER = Regex("\\b(anything|either|both)\\b")
+        private val SERIES = Regex("\\b(series|shows?(?! (?:me|us)\\b)|tv shows?|seasons?|episodes?)\\b"); private val FILMS = Regex("\\b(films?|movies?|cinema)\\b"); private val EITHER = Regex("\\b(anything|either|both)\\b")
         private val NOT = Regex("\\b(no|not|without|nothing|except|never|non|isn't|aren't|don't want|hate)\\s+(too\\s+|very\\s+|any\\s+|a\\s+)?$"); private val AND = Regex("^ (and|also|with|plus)\\b")
         private const val Y = "((?:19|20)\\d\\d)"; private const val D = "((?:19|20)?\\d0)"; private const val W = "(seventies|sixties|eighties|nineties|fifties)"
         private val BETWEEN = Regex("\\b(?:between|from)\\s+$Y\\s+(?:and|to|till|until|-)\\s+$Y\\b"); private val YEARS = Regex("\\b$Y\\s*(?:-|to|until|till)\\s*$Y\\b")
         private val DECADES = Regex("\\b(?:the\\s+)?$D'?s\\s+(?:and|or|to|through|-)\\s+(?:the\\s+)?$D'?s\\b"); private val WORD_DECADES = Regex("\\b$W\\s+(?:and|or|to|through)\\s+$W\\b")
         private val DECADE = Regex("\\b(?:from |in |the )?$D'?s\\b"); private val WORD_DECADE = Regex("\\b$W\\b"); private val WORDS = mapOf("eighties" to 1980, "seventies" to 1970, "sixties" to 1960, "nineties" to 1990, "fifties" to 1950)
         private val SINCE = Regex("\\b(?:from|after|since|newer than)\\s+$Y\\b"); private val BEFORE = Regex("\\b(?:before|older than|until)\\s+$Y\\b"); private val YEAR = Regex("\\b(?:in\\s+)?$Y\\b")
-        private val NEWER = Regex("\\b(newer|more recent|later)\\b"); private val NEW = Regex("\\b(new|recent|latest|this year|brand new|just out)\\b"); private val OLDER = Regex("\\b(older|earlier)\\b"); private val OLD = Regex("\\b(old|classics?|vintage|golden age)\\b")
+        private val NEWER = Regex("\\b(newer|more recent|later)\\b"); private val NEW = Regex("\\b(new(?! (?:york|zealand|orleans|jersey|england|mexico|delhi|year))|recent|latest|this year|brand new|just out)\\b"); private val OLDER = Regex("\\b(older|earlier)\\b"); private val OLD = Regex("\\b(old|classics?|vintage|golden age)\\b")
         private val RATED = Regex("\\b(?:rated|rating|above|over|at least)\\s+(\\d(?:\\.\\d)?)\\b(?!\\s*hours?)|\\b(\\d(?:\\.\\d)?)\\s*\\+")
         private val BEST = Regex("\\b(top[- ]rated|highly rated|best rated|acclaimed|award[- ]winning|good reviews|the best|masterpieces?|top)\\b")
         private val SHORT = Regex("\\b(not too long|under (an|1|one) hour and a half|under 90 min(ute)?s?|under (an|1|one) hour|short|quick)\\b"); private val LONG = Regex("\\b(over (2|two) hours|more than (2|two) hours|long|epic|longer)\\b"); private val TWO_HOURS = Regex("\\b(under (2|two) hours|less than (2|two) hours)\\b")
@@ -228,6 +263,9 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         private val LANGUAGES: List<Triple<Regex, String, String>> = listOf(Triple("swedish|sweden", "sv", "Swedish"), Triple("english|british|american", "en", "English"), Triple("nordic|scandinavian", "nordic", "Nordic"), Triple("danish|denmark", "DA DK", "Danish"), Triple("norwegian|norway", "NO", "Norwegian"),
             Triple("finnish|finland", "FI", "Finnish"), Triple("french|france", "FR", "French"), Triple("german|germany", "DE", "German"), Triple("spanish|spain", "ES", "Spanish"), Triple("italian|italy", "IT", "Italian"), Triple("korean|korea", "KO KR", "Korean"),
             Triple("japanese|japan", "JA JP", "Japanese"), Triple("indian|hindi|bollywood", "HI IN", "Indian"), Triple("turkish|turkey", "TR", "Turkish")).map { (r, c, n) -> Triple(Regex("\\b($r)\\b"), c, n) }
+        private val LAST_NAME = Regex("([\\p{L}\\p{N}'-]+) $")
+        /** everything that is a wish by itself */
+        private val WISHES: List<Regex> = MOODS.map { it.first } + LANGUAGES.map { it.first } + listOf(MORE, SERIES, FILMS, EITHER, NEWER, NEW, OLDER, OLD, RATED, BEST, SHORT, LONG, TWO_HOURS, UNSEEN, ANYTHING, WORD_DECADE, DECADE)
         private val STOP = ("too quite a an the i me my we us our you your some any something anything one ones to of in on at for from with and or but about that this these those is are be want wanna would like watch see show find give get got have has had please can could should tonight today now really very bit little kind sort type stuff thing things what which " +
             "good great nice cool best fun mood feel feeling feels let lets let's maybe perhaps also just only more less make it its it's im i'm i'd id there here new old who where when how film films movie movies series shows tv watching recommend recommendation suggest suggestion them they he she yes no not " +
             "by starring featuring directed director actor actress involving based set during minutes minute hours hour around between till until than").split(' ').toSet()
