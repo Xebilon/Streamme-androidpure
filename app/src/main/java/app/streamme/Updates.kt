@@ -39,10 +39,12 @@ object Updates {
         app.scope.launch {
             try {
                 newer = Releases.list(AndroidHttp()).filter { it.build > BuildConfig.VERSION_CODE }; available = newer.firstOrNull()
-                if (available != null) app.open(Overlay.Update) else if (asked) { app.overlays.remove(Overlay.Update); app.toast("You have the newest version") }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { if (asked) { problem = Releases.why(e); app.open(Overlay.Update) } } finally { checking = false }
+                if (available != null) show(app) else if (asked) { app.overlays.remove(Overlay.Update); app.toast("You have the newest version") }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { if (asked) { problem = Releases.why(e); show(app) } } finally { checking = false }
         }
     }
+
+    private fun show(app: AppModel) { if (Overlay.Update !in app.overlays) app.open(Overlay.Update) }
 
     fun install(app: AppModel) {
         val r = available ?: return; if (progress != null) return
