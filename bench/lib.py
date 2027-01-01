@@ -96,7 +96,8 @@ def signin(user, trial=False):
     log.clear(); start(); log.wait('activity', 60); time.sleep(3)
     if trial: bench('trial|1')
     for _ in range(4):
-        bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 1500 if user in ('medium', 'large') else 45)
+        bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 400 if user == 'large' else 300 if user in ('medium', 'real') else 45)
         if r: break
         say('   signing in again'); time.sleep(10)
+        print('\n'.join(y[:200] for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search(r'lowmemory|lmkd|OutOfMemory|am_kill|am_proc_died|am_anr|ANR in|Killing|has died|BENCH', y) and ('streamme' in y or 'BENCH' in y or 'OutOf' in y))[-2500:])
     time.sleep(1); bench('notour'); time.sleep(2); return r

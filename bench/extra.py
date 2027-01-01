@@ -15,7 +15,8 @@ if P == 'net':
     bench(f'micro|{HOST}'); log.wait('micro done', 1500); [say(y) for _, y in log.marks() if 'micro' in y]
 if P == 'low':
     exec(open('bench/bench.py').read().split('time.sleep(5)\na = []; stop()')[0]); u = 'large'
-    r = signin(u); say('signed in', r); time.sleep(20)
+    r = signin(u); say('signed in', r); time.sleep(60); say('RESULT low: a minute later', bool(pid()), [y for _, y in log.marks()][-6:])
+    for i in range(3): stop(); time.sleep(2); t = uptime(); start(); r = log.wait('home-shown', 120, t - 300); time.sleep(45); say('RESULT low: open again', r and r[0] - t, 'still there after 45 s:', bool(pid()), [y for _, y in log.marks() if 'heap' in y or 'films' in y][-3:])
     for i in range(3):
         p = pid(); t = uptime(); bench('refresh'); r = log.wait('refreshed|refresh-waits|toast', 900, t - 200); say(i, 'refresh', r, 'process', p, '->', pid()); check_crash('refresh')
         l = [y for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search(r'lowmemory|lmkd|OutOfMemory|am_kill|am_proc_died|am_anr|ANR in|Killing|has died|Clamp|WaitForGcToComplete|Alloc|heap', y) and ('streamme' in y or 'lowmem' in y or 'OutOf' in y or p in y)]; say(len(l), '\n'.join(l[-14:])[:3500])
