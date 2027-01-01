@@ -120,3 +120,12 @@ if P == 'tvstart':
             b = st[tid].pop()
             if b and ts - b[0] > 25: out.append((round(b[0] - T0), round(ts - b[0]), len(st[tid]), b[2], b[1][:110]))
     print('\n'.join('%6d +%5d %s%s: %s' % (a, d, '  ' * n, w, x) for a, d, n, w, x in sorted(out)[:220]), flush=True)
+if P == 'ab':
+    u = (os.environ.get('USERS_') or 'small').split()[0]; setup(); limit(); al = {'old': [], 'new': []}
+    for turn in range(3):
+        for w in ('old', 'new'):
+            sh(f'pm uninstall {PKG}'); r = run(['adb', 'install', '-r', '-d', f"/tmp/app/app-{'old' if w == 'old' else 'release'}.apk"], 300); t = uptime(); signin(u); m = log.wait('home-shown', 200, t); s = m and m[0] - t; bench('notour'); time.sleep(45); x = []
+            for i in range(4):
+                stop(); time.sleep(3); t = uptime(); start(); r = log.wait('home-shown', 90, t - 300); q = {y.split()[0]: a - t for a, y in reversed(log.marks()) if a > t - 300}; x.append([q.get(k) for k in ('cache-read', 'built', 'home-shown')]); time.sleep(8)
+            al[w] += x; say('RESULT ab', u, w, 'sign in', s, 'open', x)
+    for w in al: l = [y for y in al[w] if None not in y]; say('RESULT ab', u, w, 'median of', len(l), [sorted(y[k] for y in l)[len(l) // 2] for k in range(3)])
