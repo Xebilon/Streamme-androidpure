@@ -2,8 +2,18 @@
  {
   "run": "extra",
   "part": "guide",
-  "name": "and15-guide",
-  "api": 35,
+  "name": "and14-guide",
+  "api": 34,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": ""
+ },
+ {
+  "run": "extra",
+  "part": "guide",
+  "name": "and11-guide",
+  "api": 30,
   "users": "",
   "core": 0,
   "ram": 0,
