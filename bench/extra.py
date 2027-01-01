@@ -104,7 +104,7 @@ if P == 'anr':
 if P == 'real':
     import urllib.request
     B = 'https://github.com/Xebilon/Streamme-androidpure/releases/download/'
-    for u, f in ((B + 'build-3/StreamMe-1.1.apk', '/tmp/r10.apk'), (B + 'build-4/StreamMe-1.2.apk', '/tmp/r11.apk')): urllib.request.urlretrieve(u, f)
+    for u, f in ((B + 'build-4/StreamMe-1.2.apk', '/tmp/r10.apk'), (B + 'build-5/StreamMe-1.2a.apk', '/tmp/r11.apk')): urllib.request.urlretrieve(u, f)
     api = sh('getprop ro.build.version.sdk').strip(); say(sh('getprop ro.product.cpu.abilist').strip()); sh(f'pm uninstall {PKG}')
     def put(f): r = run(['adb', 'install', '-r', f], 400); return (r.stdout + r.stderr).strip()[-160:]
     def ver(): return ' '.join(sh(f'dumpsys package {PKG} | grep -E "versionName|versionCode|firstInstall"').split())

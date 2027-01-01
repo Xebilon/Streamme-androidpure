@@ -1,9 +1,9 @@
 [
  {
   "run": "extra",
-  "part": "guide",
-  "name": "and14-guide",
-  "api": 34,
+  "part": "real",
+  "name": "real-35",
+  "api": 35,
   "users": "",
   "core": 0,
   "ram": 0,
@@ -11,8 +11,8 @@
  },
  {
   "run": "extra",
-  "part": "guide",
-  "name": "and11-guide",
+  "part": "real",
+  "name": "real-30",
   "api": 30,
   "users": "",
   "core": 0,
