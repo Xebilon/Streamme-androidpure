@@ -65,14 +65,14 @@ fun LivePage(app: AppModel, modifier: Modifier) {
     val cat = app.category["live"] ?: AppModel.ALL; val all = remember(app.library, app.mine, cat, app.changes) { app.channels(cat) }
     val list = remember(all, filter) { val q = Text.words(filter); if (q.isEmpty()) all else all.filter { c -> !c.item.isHeading && q.all { it in c.search } } }
     val numbers = remember(all) { HashMap<String, Int>().also { m -> var n = 0; for (c in all) if (!c.item.isHeading) m[c.key] = ++n } }
-    var picked by remember { mutableStateOf<ChannelCard?>(null) }; val state = rememberLazyListState()
+    val shown = remember(list) { list.count { !it.item.isHeading } }; var picked by remember { mutableStateOf<ChannelCard?>(null) }; val state = rememberLazyListState()
     val current = picked?.let { k -> list.firstOrNull { it.key == k.key } } ?: list.firstOrNull { it.versions.any { v -> v.key == app.lastChannel } } ?: list.firstOrNull { !it.item.isHeading }
     LaunchedEffect(cat, app.library) { androidx.compose.runtime.withFrameNanos { }; Bench.answer("live"); val i = list.indexOfFirst { it.versions.any { v -> v.key == app.lastChannel } }; state.scrollToItem(maxOf(0, i - 2)) }
 
     @Composable fun channels(m: Modifier) = Column(m) {
         LiveTabs(app)
         CategoryBar(app, "live", Kind.LIVE, Modifier.padding(horizontal = 14.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Field(filter, { filter = it }, "Filter channels", Modifier.weight(1f), icon = Icons.search); Muted("%,d".format(list.count { !it.item.isHeading }), size = 13.sp); if (app.has("record")) IconBtn(Icons.rec, "Recordings", tint = p.muted, size = 38.dp) { app.open(Overlay.Recordings) } }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Field(filter, { filter = it }, "Filter channels", Modifier.weight(1f), icon = Icons.search); Muted("%,d".format(shown), size = 13.sp); if (app.has("record")) IconBtn(Icons.rec, "Recordings", tint = p.muted, size = 38.dp) { app.open(Overlay.Recordings) } }
         if (list.isEmpty()) if (filter.isEmpty() && Kind.LIVE in app.missing) DidNotCome(app, Kind.LIVE) else NothingHere(when { filter.isNotEmpty() -> "No channel matches “$filter”."; cat == AppModel.FAVORITES -> "No favorites yet. Hold a channel to add it."; else -> "No channels here." }, Icons.tv)
         LazyColumn(Modifier.fillMaxSize().focusGroup(), state, PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             items(list, { it.key }) { c -> ChannelRow(c, numbers[c.key] ?: 0, c === current && !phone, if (app.tv && c === current) Modifier.startHere() else Modifier, { on -> if (on) picked = c }) { if (phone || app.tv || picked === c) app.play(c, all) else picked = c } }

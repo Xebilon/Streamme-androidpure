@@ -2,7 +2,18 @@
 import base64, gzip, hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 V = sys.argv[1]; PORT = int(sys.argv[2])
-SIZES = {'small': (500, 2000, 400), 'medium': (5000, 20000, 5000), 'large': (15000, 80000, 20000), 'dup': (300, 600, 100), 'nomovies': (300, 600, 100)}
+SIZES = {'small': (500, 2000, 400), 'medium': (5000, 20000, 5000), 'large': (15000, 80000, 20000), 'dup': (300, 600, 100), 'nomovies': (300, 600, 100), 'real': (3000, 60000, 3000)}
+REAL = []
+def real():
+    if not REAL:
+        rnd = random.Random(5)
+        with gzip.open('/tmp/app/films.gz', 'rt') as f:
+            next(f)
+            for n, l in enumerate(f):
+                if n > 90000: break
+                p = l.rstrip('\n').split('\t'); t = [x for x in p[8].split('|') if x]
+                if t and p[2] != '0' and n % 2 == 0: REAL.append(f"{rnd.choice(['EN - ', 'SE| ', '', '|NO| '])}{rnd.choice(t[:3]).title()} ({p[2]}){rnd.choice(['', ' 4K', ' [Multi-Sub]'])}")
+    return REAL
 FLAG = {'down': 0, 'slow': 0, 'max': 2, 'movies500': 0, 'moviesback': 0}
 LOG = []; OPEN = {'n': 0, 'peak': 0}; lock = threading.Lock()
 W1 = 'Silent Golden Broken Hidden Last First Dark Bright Frozen Burning Lost Little Great Secret Wild Red Blue Black White Long'.split()
@@ -25,6 +36,7 @@ def lists(kind, user, host):
         if user == 'dup': out += out[:40]
     elif kind == 'vod':
         for i in range(1, M + 1):
+            if user == 'real' and i > 10 and i - 11 < len(real()): out.append({'num': i, 'name': real()[i - 11], 'stream_type': 'movie', 'stream_id': i, 'stream_icon': f"{host}/img/m{i % 60}.jpg?{i}", 'rating': str(round(4 + i % 55 / 10, 1)), 'added': str(now - i * 1800), 'category_id': str(1000 + i // 700), 'container_extension': 'mp4'}); continue
             f = FILMS.get(i); y = 1960 + i * 7 % 66
             n = f[0] if f else f"{CC[i % 12]} - {name(i // 3 if i % 6 < 3 else i)} ({y - (i % 3) * 7 % 66 if i % 6 < 3 else y}){[' 4K', ' FHD', '', ' HEVC', '', ' MULTI-SUB'][i % 6]}"
             out.append({'num': i, 'name': n, 'stream_type': 'movie', 'stream_id': i, 'stream_icon': f"{host}/img/m{i % 60}.jpg?{i}", 'rating': str(round(4 + i % 55 / 10, 1)), 'rating_5based': 3.4, 'added': str(now - i * 1800), 'category_id': str(1000 + i // max(1, M // 90)), 'container_extension': f[1] if f else 'mp4', 'direct_source': '', 'tmdb': str(100000 + i)})

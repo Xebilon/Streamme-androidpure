@@ -116,6 +116,7 @@ object Cache {
         val year = text(); val plot = text(); val bd = text(); val genre = text(); val cast = text(); val dir = text(); val src = readByte().toInt()
         val eps = list { Episode(text(), readInt(), readInt(), text(), text(), text(), text()) }
         val n = TitleName(text(), text(), list { text() }, list { text() }, list { text() }, text(), text(), text(), readBoolean(), readBoolean())
-        return Title(k, id, full, logo, cat, ext, url, direct, rating, added, tmdb, adult, year, plot, bd, genre, cast, dir, src, eps, n)
+        // (version 1.1 didn't read the year in "Title - 2019")
+        return Title(k, id, full, logo, cat, ext, url, direct, rating, added, tmdb, adult, year, plot, bd, genre, cast, dir, src, eps, if (n.year.isEmpty() && Names.dashYear(n.title)) null else n)
     }
 }

@@ -83,8 +83,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); opened(intent) }
-    override fun onStart() { super.onStart(); app.visible = true }
-    override fun onStop() { app.visible = false; app.learner.save(); super.onStop() }
+    override fun onStart() { super.onStart(); app.visible = true; Night.open = true; app.learner.back() }
+    override fun onStop() {
+        app.visible = false; app.learner.save()
+        // (the player covers this page too: wait until that's closed as well)
+        app.scope.launch { delay(3000); while (app.watching && !app.visible) delay(20_000); if (!app.visible) { Night.open = false; app.learner.away() } }
+        super.onStop()
+    }
     override fun onUserInteraction() { super.onUserInteraction(); if (!app.dimmed) app.touched() }
     override fun onResume() { super.onResume(); app.resumed(); checkNetwork(600) }
 

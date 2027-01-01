@@ -44,14 +44,22 @@ fun DidNotCome(app: AppModel, kind: Kind) = Column(Modifier.fillMaxWidth(), hori
     if (!app.updating) Btn("Try again now", look = Look.PRIMARY) { app.refresh(false) }
 }
 
+/** something worked out of a long list: beside the screen when it's [big], so nothing stutters; null while the first is on its way */
+@Composable
+fun <T> worked(big: Boolean, vararg of: Any?, work: () -> T): T? {
+    if (!big) return remember(*of) { work() }
+    var out by remember { mutableStateOf<T?>(null) }
+    LaunchedEffect(*of) { out = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { work() } }
+    return out
+}
+
 @Composable
 fun Browse(app: AppModel, kind: Kind, modifier: Modifier) {
     val lib = app.library ?: return; val catalog = app.catalog ?: return; val f = shownOf(kind); val filter = f.filter; val cat = app.category[kind.id] ?: AppModel.ALL; val state = rememberLazyGridState()
     val learned = if (filter.needsDetails) app.learner.learned else 0
-    val list = remember(lib, app.mine, cat, f.sort, filter, learned) { app.titles(kind, cat).let { l -> if (filter.count == 0) l else l.filter { filter.fits(it, catalog, app::watched) } }.sortedFor(f.sort, lib.hasDates) }
+    val now = worked(lib.titles(kind).size > 2500, lib, app.mine, cat, f.sort, filter, learned) { app.titles(kind, cat).let { l -> if (filter.count == 0) l else l.filter { filter.fits(it, catalog, app::watched) } }.sortedFor(f.sort, lib.hasDates) }; val list = now.orEmpty()
     // the films these filters are about are looked up first
-    if (filter.needsDetails && kind == Kind.MOVIE) LaunchedEffect(filter, cat, lib) { delay(500); app.learner.hurry(app.titles(kind, cat).filter { Filter(language = filter.language, fourK = filter.fourK, rating = filter.rating, service = filter.service, unseen = filter.unseen).fits(it, catalog, app::watched) }.sortedFor(f.sort, lib.hasDates)) }
-    LaunchedEffect(lib, cat) { withFrameNanos { }; Bench.answer("browse") }
+    if (filter.needsDetails && kind == Kind.MOVIE) LaunchedEffect(filter, cat, lib) { delay(500); app.learner.hurry(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.titles(kind, cat).filter { Filter(language = filter.language, fourK = filter.fourK, rating = filter.rating, service = filter.service, unseen = filter.unseen).fits(it, catalog, app::watched) }.sortedFor(f.sort, lib.hasDates) }) }
     var was by rememberSaveable { mutableStateOf(cat) }; LaunchedEffect(cat, f.sort) { if (was != cat + f.sort) { if (was != cat) state.scrollToItem(0); was = cat + f.sort } }
     LazyVerticalGrid(grid(), modifier.fillMaxSize(), state, PaddingValues(start = if (LocalPhone.current) 14.dp else 28.dp, end = if (LocalPhone.current) 14.dp else 34.dp, top = 10.dp, bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         wide("head") { Column {
@@ -66,7 +74,7 @@ fun Browse(app: AppModel, kind: Kind, modifier: Modifier) {
             }
         } }
         items(list, { it.key }) { c -> Poster(c, if (c === list.firstOrNull()) Modifier.startHere() else Modifier) }
-        if (list.isEmpty()) wide("none") { if (filter.count == 0 && kind in app.missing) DidNotCome(app, kind) else NothingHere(if (filter.count > 0) "Nothing matches these filters." else "Nothing here.", if (kind == Kind.MOVIE) Icons.film else Icons.series) }
+        if (now == null) wide("none") { Spinner(Modifier.padding(20.dp)) } else if (list.isEmpty()) wide("none") { if (filter.count == 0 && kind in app.missing) DidNotCome(app, kind) else NothingHere(if (filter.count > 0) "Nothing matches these filters." else "Nothing here.", if (kind == Kind.MOVIE) Icons.film else Icons.series) }
     }
 }
 
@@ -90,7 +98,7 @@ private fun LazyGridScope.channels(title: String, l: List<ChannelCard>, max: Int
 @Composable
 fun SearchPage(app: AppModel, modifier: Modifier) {
     val lib = app.library ?: return; var only by rememberSaveable { mutableStateOf("all") }
-    val r by produceState<Search.Results?>(null, app.query, lib) { delay(180); value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Search.run(lib, app.query) { app.learner.book.of(it)?.names.orEmpty() } }; Bench.answer("search") }
+    val r by produceState<Search.Results?>(null, app.query, lib) { delay(180); value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Search.run(lib, app.query) { app.learner.book.of(it) } } }
     LaunchedEffect(app.query) { delay(2000); app.remember(app.query) }
     val onTv = programmesFor(app.query)
     val x = r; if (x == null) { Waiting(modifier); return }

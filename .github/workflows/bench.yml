@@ -31,6 +31,7 @@ jobs:
           for a in x86_64 i686; do mkdir -p out/$a; $CC/$a-linux-android23-clang -O2 -o out/$a/hog bench/native/hog.c
           $CC/$a-linux-android23-clang -O2 -I/tmp/cm -I/tmp/cm/posix -DFLAGS_STR='"-O2"' -DITERATIONS=0 -DPERFORMANCE_RUN=1 -o out/$a/coremark /tmp/cm/core_*.c /tmp/cm/posix/core_portme.c; done
           cp app/build/outputs/apk/release/app-release.apk out/
+          curl -sSfL -o out/films.gz https://raw.githubusercontent.com/Xebilon/Streamme-androidpure/film-list/films.gz
           export NEW=$(openssl rand -hex 16); keytool -genkeypair -storetype PKCS12 -keystore /tmp/t.p12 -alias streamme -storepass:env NEW -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA -validity 36500 -dname CN=Test
           KEY="$NEW:$(base64 -w0 /tmp/t.p12)" .github/sign.sh app/build/outputs/apk/release/app-release.apk out/app-newkey.apk
       - uses: actions/upload-artifact@v4

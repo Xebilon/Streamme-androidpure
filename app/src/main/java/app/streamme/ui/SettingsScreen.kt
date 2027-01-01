@@ -130,7 +130,7 @@ private fun SectionBody(id: String, close: () -> Unit) {
             Heading("Versions"); Muted("When a title exists in several versions (languages, 4K…).", Modifier.padding(bottom = 6.dp)); Switches("merge")
             Pick("verAsk", "ask", listOf("ask" to "Ask me", "auto" to "My preferred version"), "Play"); Pick("verLang", "any", listOf("any" to "Any", "sv-dub" to "Swedish speech", "sv-sub" to "Swedish subtitles", "nordic" to "Nordic", "en" to "English"), "Language"); Pick("verQuality", "4k", listOf("4k" to "Best (4K)", "hd" to "Full HD", "any" to "Any"), "Quality")
             app.changes; val n = app.saved.hidden().size; if (n > 0) { Heading("Hidden titles"); Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Muted("$n hidden", Modifier.weight(1f)); Btn("Show them again", small = true) { app.showHidden() } } }
-            Heading("Finding something"); Switches("genreFilter", "ask"); if (app.library != null && (app.has("genreFilter") || app.has("ask"))) { app.learner.learned; Muted("Details known for %,d films so far.".format(app.learner.book.size), Modifier.padding(top = 6.dp), 12.5.sp) }
+            Heading("Finding something"); Switches("genreFilter", "ask", "nightLookup"); if (app.library != null && (app.has("genreFilter") || app.has("ask"))) { val l = app.learner; Muted((if (l.getting) "Getting the film list… " else "") + "Details known for %,d of your %,d films.".format(l.known, app.library!!.movies.size) + (if (l.listFrom > 0) " Film list from Wikidata (free for everyone, CC0)." else ""), Modifier.padding(top = 6.dp), 12.5.sp) }
             Heading("Details and posters"); Switches("moreLike", "badges", "newEps")
         }
         "home" -> {

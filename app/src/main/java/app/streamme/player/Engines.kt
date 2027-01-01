@@ -52,6 +52,17 @@ interface EngineListener {
     fun onTracksChanged()
 }
 
+/**
+ * How much of the stream ExoPlayer may keep ready. Its own choice is up to 130 MB, which is more than a cheap TV box has left
+ * with a big library open; this takes a third of what's free, shared by [players].
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+fun roomFor(players: Int = 1): androidx.media3.exoplayer.DefaultLoadControl {
+    val r = Runtime.getRuntime(); val free = r.maxMemory() - (r.totalMemory() - r.freeMemory())
+    val bytes = (free / 3 / players).coerceIn(if (players > 1) 6_000_000L else 14_000_000L, if (players > 1) 30_000_000L else 130_000_000L).toInt()
+    return androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
+}
+
 /** One playback engine. ExoPlayer and VLC both implement this, so the player screen works the same with either. */
 interface Engine {
     val name: String
@@ -86,6 +97,8 @@ interface Engine {
     val frameRate: Float get() = 0f
     /** frames shown so far (to measure the frame rate when the stream doesn't say), or -1 */
     val shownFrames: Int get() = -1
+    /** there should be a picture, but none has come yet (only sound, maybe) */
+    val dark: Boolean get() = false
     /** language codes or names to pick automatically ("" = no preference, "off" = no subtitles) */
     fun preferLanguages(audio: String, sub: String) {}
     /** a subtitle file from the internet (srt, ass or vtt on this device): add it and show it */
@@ -151,6 +164,7 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
         player = ExoPlayer.Builder(ctx, renderers)
+            .setLoadControl(roomFor())
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http), extractors))
             .build()
         player.setAudioAttributes(
@@ -182,6 +196,8 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
             override fun onIsPlayingChanged(isPlaying: Boolean) = notifyState()
             override fun onRenderedFirstFrame() { Bench.mark("first-frame") }
 
+            override fun onRenderedFirstFrame() { shown = true }
+
             override fun onPlayerError(error: PlaybackException) {
                 // 3xxx = container can't be parsed, 4xxx = decoder problems -> worth trying the VLC engine
                 val decode = error.errorCode in 3000..4999
@@ -211,6 +227,8 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
         l.onState(s == Player.STATE_BUFFERING, player.isPlaying)
     }
 
+    private var shown = false
+    override val dark: Boolean get() = app.streamme.Bench.dark && curUrl.endsWith("/1.ts") || !shown && player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
     private var curUrl = ""
     private var curExt = ""
     private val extraSubs = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -223,7 +241,7 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
     }
     override fun load(url: String, ext: String, startMs: Long) {
         if (url != curUrl) { extraSubs.clear(); wantSub = null }
-        curUrl = url; curExt = ext
+        curUrl = url; curExt = ext; shown = false
         if (startMs > 0) player.setMediaItem(item(), startMs) else player.setMediaItem(item())
         player.prepare()
         player.playWhenReady = true
@@ -435,6 +453,8 @@ class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l:
     }
 
     private var detached = false
+    private var shown = false
+    override val dark: Boolean get() = !shown && !detached && try { mp.videoTracksCount > 0 } catch (_: Throwable) { false }
     override fun setBackground(on: Boolean) {
         try {
             if (on && !detached) { mp.detachViews(); mp.setVideoTrackEnabled(false); detached = true }
@@ -457,6 +477,7 @@ class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l:
             MediaPlayer.Event.Buffering -> { buffering = e.buffering < 100f; l.onState(buffering, mp.isPlaying) }
             MediaPlayer.Event.Playing -> { buffering = false; if (syncA != 0L || syncS != 0L) setSync(syncA, syncS); l.onState(false, true) }
             MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> l.onState(false, false)
+            MediaPlayer.Event.Vout -> if (e.voutCount > 0) shown = true
             MediaPlayer.Event.LengthChanged -> length = e.lengthChanged
             MediaPlayer.Event.EndReached -> l.onEnded()
             MediaPlayer.Event.EncounteredError -> l.onError("VLC couldn't play this stream", false)
@@ -465,7 +486,7 @@ class VlcEngine(ctx: Context, private val layout: VLCVideoLayout, private val l:
     }
 
     override fun load(url: String, ext: String, startMs: Long) {
-        length = -1
+        length = -1; shown = false
         val m = Media(vlc, Uri.parse(url))
         m.setHWDecoderEnabled(true, false)
         m.addOption(":network-caching=2000")

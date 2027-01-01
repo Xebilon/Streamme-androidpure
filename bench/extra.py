@@ -79,3 +79,28 @@ if P == 'real':
     def ver(): return ' '.join(sh(f'dumpsys package {PKG} | grep -E "versionName|versionCode|firstInstall"').split())
     say('RESULT real', api, '1.0:', put('/tmp/r10.apk'), ver()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('runs 1.0', bool(pid()), texts()[:8]); a = sh(f'ls -la /data/data/{PKG}/files | head -5'); sh(f'am force-stop {PKG}; echo kept > /data/data/{PKG}/files/mark.txt')
     say('RESULT real', api, '1.1 over 1.0:', put('/tmp/r11.apk'), ver()); say('RESULT real kept:', sh(f'cat /data/data/{PKG}/files/mark.txt').strip()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('RESULT real runs 1.1', bool(pid()), texts()[:10]); shot('real11', 400); say('RESULT real 1.0 over 1.1:', put('/tmp/r10.apk')); say(check_crash('real'))
+if P == 'films':
+    setup(); t0 = uptime(); signin('real'); bench('notour'); say('RESULT films signed in', log.marks()[-1]); g = log.wait('^films got', 300); m = log.wait('^films matched', 300); say('RESULT films', g and g[0] - t0, m and (m[0] - t0, m[1]), [y for a, y in log.marks() if 'heap films' in y]); time.sleep(3)
+    bench('known'); time.sleep(2); say('RESULT films', log.marks()[-1][1])
+    for q in ('something funny', 'a funny film from the 90s', 'thrillers with Tom Hanks', 'films about sharks', 'like Titanic', 'a war film set in Vietnam', 'romantic comedies from the 80s'):
+        for i in range(2): t = uptime(); bench('ask|' + q); r = log.wait('^ask ms', 90, t - 100); say('RESULT films ask', q, '->', r and r[1][:170])
+    sh('am force-stop ' + PKG); t = uptime(); start(); r = log.wait('home-shown', 60, t - 200); time.sleep(5); bench('known'); time.sleep(2); say('RESULT films open again', r and r[0] - t, log.marks()[-1][1], check_crash('films'))
+    tap('^Ask StreamMe$'); time.sleep(3); shot('ask'); x = texts(); say(x[:14])
+    # while it's open, while it plays, and at night
+    ctl(clear=1); time.sleep(30); n = sum('vod_info' in y[1] for y in ctl(n=400)['log']); bench('closeall'); bench('play|movie:1'); time.sleep(10); ctl(clear=1); time.sleep(40); k = sum('vod_info' in y[1] for y in ctl(n=400)['log']); key(4, 4, wait=1)
+    say('RESULT films looked up: asking', n * 2, 'a minute, while playing', k * 60 // 40, 'a minute'); time.sleep(4); bench('known'); time.sleep(1); a = log.marks()[-1][1]
+    key(3); time.sleep(12); ctl(clear=1); say(sh(f'cmd jobscheduler run -f {PKG} 4712').strip()); time.sleep(75); k = sum('vod_info' in y[1] for y in ctl(n=900)['log']); say('RESULT films at night:', k, 'in 75 s', sh('dumpsys jobscheduler | grep -A12 "u0a.*/4712: " | head -14')[:600])
+    start(); time.sleep(8); bench('known'); time.sleep(1); say('RESULT films before', a, '| after the night', log.marks()[-1][1]); bench('signout'); time.sleep(4); say('RESULT films password left after signing out:', sh(f'grep -rlE "pass2?\\">pass|password=pass" /data/data/{PKG}/shared_prefs /data/data/{PKG}/no_backup /data/data/{PKG}/files | head') or 'no', check_crash('films'))
+if P == 'dark':
+    setup(); signin('small'); bench('notour'); bench('dark|1'); ctl(clear=1); t = uptime(); bench('play|live:1'); time.sleep(20); say('RESULT dark', [x for x in ctl(n=40)['log'] if '/live/' in x[1]], texts()[:8]); shot('dark')
+if P == 'tvstart':
+    setup(); signin('small'); bench('notour'); time.sleep(8)
+    def opens(what):
+        x = []
+        for i in range(4): stop(); time.sleep(2); t = uptime(); start(); r = log.wait('home-shown', 60, t - 300); x.append([(y.split()[0], a - t) for a, y in log.marks() if a > t and y.split()[0] in ('activity', 'cache-read', 'built', 'home-rows', 'home-shown')]); time.sleep(1)
+        say('RESULT tvstart', what, x)
+    opens('as installed'); say(sh(f'cmd package compile -m speed-profile -f {PKG}').strip()); opens('speed-profile'); say(sh(f'cmd package compile -m speed -f {PKG}').strip()); opens('speed')
+    for i in range(2):
+        stop(); time.sleep(2); th = threading.Thread(target=lambda: run(['adb', 'shell', f'simpleperf record -a -f 1500 -g --duration 9 -o /data/local/tmp/t{i}.data'], 90)); th.start(); time.sleep(2.5); start(); th.join()
+    f = '/data/local/tmp/t1.data'; print(sh(f'simpleperf report -i {f} --sort comm --percent-limit 0.5 | head -30'))
+    print(sh(f'simpleperf report -i {f} --comms {PKG} --children --sort symbol --percent-limit 1 | cut -c1-190 | grep -v "^$" | head -260', 200), flush=True)
