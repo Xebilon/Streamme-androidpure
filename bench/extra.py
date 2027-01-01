@@ -27,6 +27,16 @@ if P == 'low':
         say(sh('cat /proc/meminfo | head -5').replace('\n', ' ')); say([y for _, y in log.marks() if 'heap' in y][-3:])
         if pid() != p: start(); log.wait('home-shown', 200, uptime() - 500); time.sleep(20)
     kills('low')
+if P == 'watch':
+    # memory second by second through the first sign-in, of the old and the new version, each right after installing
+    setup(); limit(); w = E.get('USERS_', 'large'); sh(f"echo 'while true; do p=$(pidof {PKG}); u=$(cut -d. -f1 /proc/uptime); echo T $u; grep -E \"RssAnon|RssFile|RssShmem\" /proc/$p/status; grep -E \"MemFree|^Cached|^Shmem:|AnonPages|Dirty|Slab\" /proc/meminfo; sleep 1; done' > /data/local/tmp/w.sh")
+    for what in ('release', 'old'):
+        sh(f'pm uninstall {PKG}'); run(['adb', 'install', '-r', '-d', f'/tmp/app/app-{what}.apk'], 300); sh('logcat -c')
+        pr = subprocess.Popen(['adb', 'shell', 'sh /data/local/tmp/w.sh'], stdout=open('/tmp/w.txt', 'w'), stderr=subprocess.DEVNULL); r = signin('large'); bench('notour'); time.sleep(70); pr.kill(); kills('watch ' + what); say('signed in', r, [(a, y) for a, y in log.marks()][-9:])
+        rows = []
+        for b in open('/tmp/w.txt').read().split('T ')[1:]:
+            q = dict(re.findall(r'(\w+):\s+(\d+) kB', b)); rows.append(b.split()[0] + ' ' + ' '.join(f"{k}={int(q.get(k, 0)) // 1024}" for k in ('RssAnon', 'RssFile', 'RssShmem', 'MemFree', 'Cached', 'Shmem', 'AnonPages', 'Dirty', 'Slab')))
+        say('SAMPLES', what, len(rows)); print('\n'.join(rows), flush=True)
 if P == 'multi':
     setup(); signin('small'); TV = E.get('TV') == '1'; bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(4); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); tap('^Multi-view'); time.sleep(4)
     key(22, wait=1)
