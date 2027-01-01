@@ -129,6 +129,26 @@ class Loader(private val now: () -> Long, private val date: (Long) -> String, pr
         Loaded(raw, info, more?.third, missing)
     }
 
+    /**
+     * The same on a device with little memory: one list at a time, straight to [file], and only then opened. A cheap TV box
+     * with a very big library would otherwise be out of memory half way, and Android would close StreamMe.
+     */
+    suspend fun loadCarefully(api: Api, backup: Api?, file: File): Loaded {
+        step(CONNECT, Step.State.ACTIVE)
+        val info = try { api.account(now()) }
+        catch (e: Exception) {
+            if (e is CancellationException || e is UserError) throw e
+            if (e is HttpStatus && (e.code == 401 || e.code == 403)) throw UserError(WRONG)
+            if (e is JsonException || e is HttpStatus) return Loaded(playlist(api), null)
+            throw e
+        }
+        step(CONNECT, Step.State.DONE); step(ACCOUNT, Step.State.DONE, check(info))
+        for (l in listOf(LIVE, MOVIES, SERIES)) step(l, Step.State.WAITING)
+        val u = update(api, backup, RawLibrary(false, 0, emptyMap(), emptyList(), emptyList(), emptyList()), file, info)
+        System.gc()
+        return Loaded(Cache.load(file) ?: throw IOException("Couldn't read the new library"), info, u.second, u.missing)
+    }
+
     private suspend fun categories(from: Api, action: String): List<Category> = try {
         from.get("action=$action") { r -> ArrayList<Category>().also { l -> JsonReader(r).array { m -> Xtream.category(m)?.let(l::add) } } }
     } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
@@ -138,17 +158,20 @@ class Loader(private val now: () -> Long, private val date: (Long) -> String, pr
      * there is never a second library in memory. A part that fails, or comes back empty, keeps what you had. Names that
      * haven't changed aren't worked out again.
      */
-    suspend fun update(api: Api, backup: Api?, before: RawLibrary, file: File): Updated {
-        val info = api.account(now()); check(info)
+    suspend fun update(api: Api, backup: Api?, before: RawLibrary, file: File, /** the first time: already asked */ known: AccountInfo? = null): Updated {
+        val info = known ?: api.account(now()).also { check(it) }; val first = known != null
         val w = Cache.Writer(file); val join = if (backup == null) null else Backup.Joiner(); val missing = HashSet<Kind>()
         try {
             val cats = mapOf(Kind.LIVE to categories(api, "get_live_categories"), Kind.MOVIE to categories(api, "get_vod_categories"), Kind.SERIES to categories(api, "get_series_categories"))
             val kept = HashSet<Kind>()
             suspend fun part(kind: Kind, to: Cache.Writer.Part, action: String, old: List<Item>, read: (Map<*, *>) -> Item?) {
-                fun add(i: Item) { when (i) { is Channel -> { to.add(i); join?.has(i) }; is Title -> { to.add(i); if (i.kind == Kind.MOVIE) join?.has(i) } } }
+                val label = when (kind) { Kind.LIVE -> LIVE; Kind.MOVIE -> MOVIES; else -> SERIES }; if (first) step(label, Step.State.ACTIVE)
+                fun add(i: Item) { if (first && to.size % 8000 == 7999) System.gc()   // (what Android keeps outside the app's own memory is only let go of then)
+                    when (i) { is Channel -> { to.add(i); join?.has(i) }; is Title -> { to.add(i); if (i.kind == Kind.MOVIE) join?.has(i) } } }
                 // [again]: the server broke off half way, so the first half is thrown away
-                val came = try { api.get("action=$action") { r -> to.again(); JsonReader(r).array { m -> read(m)?.let(::add) } }; true }
+                val came = try { api.get("action=$action", { b -> if (first) step(label, Step.State.ACTIVE, Text.bytes(b)) }) { r -> to.again(); JsonReader(r).array { m -> read(m)?.let(::add) } }; true }
                 catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+                if (first) step(label, if (came) Step.State.DONE else Step.State.FAILED, if (came) "%,d".format(to.size) else "unavailable")
                 if (came && to.size > 0) return
                 to.again(); old.forEach(::add); kept.add(kind)
                 if (!came && old.isEmpty()) missing.add(kind)
@@ -163,7 +186,7 @@ class Loader(private val now: () -> Long, private val date: (Long) -> String, pr
             titles.clear()
             val size = w.live.size + w.movies.size + w.series.size
             val old = before.channels.count { it.source == 1 } + before.movies.count { it.source == 1 } + before.series.size
-            if (size == 0) throw UserError("The server returned no channels or titles, so your current library was kept.")
+            if (size == 0) throw UserError(if (first) "Your account works, but the server returned no channels or titles." else "The server returned no channels or titles, so your current library was kept.")
             if (old > 50 && size < old * 0.25) throw UserError("The server sent a much smaller library than before, so your current one was kept.")
             var second: AccountInfo? = null
             if (backup != null && join != null) try {

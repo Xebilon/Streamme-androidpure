@@ -95,7 +95,8 @@ def signin(user, trial=False):
     if os.environ.get('STILL'): sh('settings put global animator_duration_scale 0')
     log.clear(); start(); log.wait('activity', 60); time.sleep(3)
     if trial: bench('trial|1')
-    for _ in range(4):
+    for _ in range(3):
+        if not pid(): start(); time.sleep(8)
         bench(f'signin|{HOST}|{user}|pass'); r = log.wait('home-shown', 400 if user == 'large' else 300 if user in ('medium', 'real') else 45)
         if r: break
         say('   signing in again'); time.sleep(10)

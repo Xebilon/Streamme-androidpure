@@ -62,13 +62,13 @@
   "size": "640x360",
   "density": "107",
   "still": "1",
-  "name": "tv2-films",
-  "users": "small",
+  "name": "ab-tv2-large",
+  "users": "large",
   "trial": "",
   "core": 7500,
   "ram": 2000,
   "heap": "192m/512m",
-  "part": "films"
+  "part": "ab"
  },
  {
   "arch": "x86",
@@ -76,16 +76,15 @@
   "profile": "tv_1080p",
   "tv": "1",
   "api": 28,
-  "run": "extra",
+  "run": "bench",
   "size": "640x360",
   "density": "107",
   "still": "1",
-  "name": "ab-tv1-small",
-  "users": "small",
+  "name": "tv1-medium",
+  "users": "medium",
   "trial": "",
   "core": 4700,
   "ram": 1000,
-  "heap": "64m/256m",
-  "part": "ab"
+  "heap": "64m/256m"
  }
 ]
