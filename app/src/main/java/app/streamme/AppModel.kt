@@ -271,9 +271,10 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading?.cancel()
         loading = scope.launch {
             try {
-                val r = loader().load(api, second?.let { Api(http, it) })
+                val b = second?.let { Api(http, it) }; val careful = littleMemory()
+                val r = if (careful) withContext(Dispatchers.IO) { loader().loadCarefully(api, b, libraryFile()) } else loader().load(api, b)
                 info = r.info; saveInfo(); if (r.missing.isEmpty()) tries.worked(); nowMissing(r.missing)
-                withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
+                if (!careful || r.library.fromPlaylist) withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
         }
@@ -361,9 +362,11 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     private fun waitsForLists(old: RawLibrary) = missing.isEmpty() && !old.fromPlaylist && (old.channels.isEmpty() || old.movies.isEmpty()) && !watching && overlays.isEmpty()
     private fun nowMissing(m: Set<Kind>) { missing = m; store["missing:${account.id}"] = if (m.isEmpty()) null else m.map { it.id } }
     /** can the old and the new library be in memory together for a moment? A cheap TV box can't with a very big one. */
+    private fun totalMemory() = android.app.ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
+    private fun littleMemory() = totalMemory() < 1_700_000_000L || Runtime.getRuntime().maxMemory() < 300_000_000L
     private fun roomForTwo(size: Int): Boolean {
-        val max = Runtime.getRuntime().maxMemory(); val total = android.app.ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
-        return size * 2400L < if (total > 1_700_000_000L) max * 6 / 10 else max * 3 / 10
+        val max = Runtime.getRuntime().maxMemory()
+        return size * 2400L < if (totalMemory() > 1_700_000_000L) max * 6 / 10 else max * 3 / 10
     }
     /** lets go of the old library first, then opens the new one */
     private fun openAgain() {
