@@ -1,0 +1,6 @@
+name: Try the film list
+on: { push: { branches: [filmlist] } }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps: [ { uses: actions/checkout@v5 }, { run: python3 tools/try.py } ]
