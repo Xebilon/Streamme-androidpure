@@ -39,9 +39,9 @@ if P == 'watch':
         say('SAMPLES', what, len(rows)); print('\n'.join(rows), flush=True)
 if P == 'upd':
     setup(); say('api.github.com from here:', run(['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', 'https://api.github.com/repos/Xebilon/Streamme-androidpure/releases?per_page=12']).stdout)
-    for w in ('old', 'release'):
+    for w in ('release',):
         sh(f'pm uninstall {PKG}'); run(['adb', 'install', '-r', '-g', f'/tmp/app/app-{w}.apk'], 300); sh(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow'); signin('small'); stop(); start(); log.wait('home-shown', 60); time.sleep(12)
-        x = texts(); say('RESULT upd', w, 'window:', 'New version' in x, x[:6]); shot(f'{w}-window', 400); tap('^Install$', wait=3); say('   ', texts()[:30])
+        x = texts(); say('RESULT upd', w, 'window:', any('NEW VERSION' in y.upper() for y in x), x[:6]); shot(f'{w}-window', 400); tap('^Install$', wait=3); say('   ', texts()[:30])
         for n in range(40):
             time.sleep(4); f = sh('dumpsys activity activities | grep -m1 -E "ResumedActivity"').strip()
             if PKG not in f: break
