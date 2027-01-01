@@ -4,6 +4,7 @@ import importlib, threading
 from slow import limit
 def kills(what):
     l = [y for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search(r'lowmemorykiller.*(Killing|limit|Free)|lmkd.*Kill|OutOfMemoryError|am_proc_died', y) and ('streamme' in y or 'limit' in y or 'Free' in y or 'OutOf' in y)]
+    say('marks', [y[6:18] + y.split(':', 3)[-1][:60] for y in adb('logcat', '-d', '-s', 'BENCH', '-v', 'time').splitlines() if re.search('signin|downloaded|saved|built|home-|films|activity', y)][:30])
     say('RESULT killed', what, sum('Killing' in y and 'streamme' in y for y in l)); [say('   ', y[:200]) for y in l[-9:]]
 if P == 'list':
     setup(); signin('small'); say('--- channel list in the player after another list, with the remote')
@@ -18,7 +19,7 @@ if P == 'net':
     bench(f'micro|{HOST}'); log.wait('micro done', 1500); [say(y) for _, y in log.marks() if 'micro' in y]
 if P == 'low':
     exec(open('bench/bench.py').read().split('time.sleep(5)\na = []; stop()')[0]); u = 'large'
-    r = signin(u); say('signed in', r); time.sleep(60); say('RESULT low: a minute later', bool(pid()), [y for _, y in log.marks()][-6:])
+    r = signin(u); say('signed in', r); time.sleep(60); kills('low sign in'); say('RESULT low: a minute later', bool(pid()), [y for _, y in log.marks()][-6:])
     for i in range(3): stop(); time.sleep(2); t = uptime(); start(); r = log.wait('home-shown', 120, t - 300); time.sleep(45); say('RESULT low: open again', r and r[0] - t, 'still there after 45 s:', bool(pid()), [y for _, y in log.marks() if 'heap' in y or 'films' in y][-3:])
     for i in range(3):
         p = pid(); t = uptime(); bench('refresh'); r = log.wait('refreshed|refresh-waits|toast', 900, t - 200); say(i, 'refresh', r, 'process', p, '->', pid()); check_crash('refresh')
