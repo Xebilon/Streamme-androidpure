@@ -95,7 +95,7 @@ fun AskWindow(close: () -> Unit) = Window(close) {
             // "like Alien": its own genres, director and cast first, when they haven't been looked up yet
             app.library?.title(h.wish.like)?.let { if (cat.fact(it) == null) kotlinx.coroutines.withTimeoutOrNull(7000) { extra(app, it) } }
             // the first time: the film list is still coming, and a moment's wait gives a far better answer
-            if (app.learner.getting) kotlinx.coroutines.withTimeoutOrNull(25_000) { while (app.learner.getting) delay(200) }
+            if (app.learner.getting || !app.learner.ready) kotlinx.coroutines.withTimeoutOrNull(25_000) { while (app.learner.getting || !app.learner.ready) delay(200) }
             val a = withContext(Dispatchers.Default) { ask.answer(h) }
             // what could fit but isn't known yet is looked up first
             val more = withContext(Dispatchers.Default) { a.wish?.let { ask.worthAsking(it) } }; if (!more.isNullOrEmpty()) app.learner.hurry(more)

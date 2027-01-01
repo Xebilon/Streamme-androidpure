@@ -47,19 +47,25 @@ class Learner(private val app: AppModel) {
     fun open(f: File) {
         if (f == file) return
         close(); file = f; book = FactBook(); learned++; val b = book
-        jobs = SupervisorJob(); loading = app.scope.launch(jobs) { withContext(Dispatchers.IO) { b.load(f); b.merge(Night.found(f)); b.listFrom(listed(f)) }; news() }
+        jobs = SupervisorJob(); loading = app.scope.launch(jobs) {
+            for (i in 1..35) if (!hurried) delay(100)   // Home first: on a slow TV box everything that works at the same time makes it wait
+            withContext(if (hurried) Dispatchers.IO else quiet) { b.load(f); b.merge(Night.found(f)); b.listFrom(listed(f)) }; ready = true; news()
+        }
     }
-    fun close() { save(); jobs.cancel(); workers = 0; queue.clear(); again.clear(); fastUntil = 0; gap = SLOW; fails = 0; file = null; known = 0; getting = false }
+    /** the details are in memory */
+    var ready by mutableStateOf(false); private set
+    private var hurried = false
+    fun close() { save(); ready = false; hurried = false; jobs.cancel(); workers = 0; queue.clear(); again.clear(); fastUntil = 0; gap = SLOW; fails = 0; file = null; known = 0; getting = false }
 
     private fun listed(f: File) = File(f.path.removeSuffix(".facts") + ".films")
     private fun wanted() = app.has("genreFilter") || app.has("ask")
     private fun can() = app.library?.raw?.fromPlaylist == false
     private fun news() { learned++; val lib = app.library ?: return; val b = book; if (counting?.isActive == true) return
-        counting = app.scope.launch(jobs) { known = withContext(Dispatchers.Default) { lib.movies.count { b.of(it) != null } } } }
+        counting = app.scope.launch(jobs) { known = withContext(quiet) { lib.movies.count { b.of(it) != null } } } }
 
     /** a little while after StreamMe opens: the film list, then the newest films first */
     fun start() { if (!wanted()) return
-        news(); getList(6000); if (can()) app.scope.launch(jobs) { delay(20_000); loading?.join(); lists?.join(); fill(emptyList()) } }
+        getList(6000); if (can()) app.scope.launch(jobs) { delay(20_000); loading?.join(); lists?.join(); fill(emptyList()) } }
     /** back in StreamMe: what was found while it was closed */
     fun back() { val f = file ?: return; val b = book; val n = Night.found(f); Night.pause(app.ctx); app.scope.launch(jobs) { delay(4000)   // (a round that is going on stops now, and writes down what it has)
         val some = withContext(Dispatchers.IO) { n.exists().also { b.merge(n) } }; if (some) { news(); save() }; if (wanted()) getList(20_000) } }
@@ -72,7 +78,7 @@ class Learner(private val app: AppModel) {
     }
 
     /** the filters or Ask StreamMe are in use: faster, and these films first */
-    fun hurry(first: List<TitleCard> = emptyList()) { if (app.library == null) return; getList(0); if (!can()) return; fastUntil = System.currentTimeMillis() + 15 * 60_000; fails = 0; gap = FAST; app.scope.launch(jobs) { loading?.join(); fill(first) } }
+    fun hurry(first: List<TitleCard> = emptyList()) { if (app.library == null) return; hurried = true; getList(0); if (!can()) return; fastUntil = System.currentTimeMillis() + 15 * 60_000; fails = 0; gap = FAST; app.scope.launch(jobs) { loading?.join(); fill(first) } }
     fun wanted(near: List<TitleCard>) { if (can()) { queue.addAll(near.filter { it.item.kind == Kind.MOVIE && book.of(it) == null }); run() } }
 
     private suspend fun fill(first: List<TitleCard>) {
@@ -102,7 +108,7 @@ class Learner(private val app: AppModel) {
         }
         news(); save()
     }
-    fun save() { val f = file ?: return; val b = book; if (b.version == saved) return; saved = b.version; app.later { b.save(f) } }
+    fun save() { val f = file ?: return; if (!ready) return; val b = book; if (b.version == saved) return; saved = b.version; app.later { b.save(f) } }
 
     /* ---------- the film list ---------- */
     private val gz = File(app.ctx.noBackupFilesDir, "films.gz")
