@@ -82,7 +82,7 @@ if P == 'home':
     setup(); signin('small'); bench('notour'); time.sleep(6); shot('home-top', 640); key(20, 20, wait=1.2); shot('home-down', 640); key(20, 20, wait=1.2); shot('home-down2', 640); key(19, 19, 19, 19, 19, wait=1); time.sleep(1); shot('home-back', 640); say(check_crash('home'))
 if P == 'anr':
     setup(); signin('small'); bench('notour'); sh('rm -rf /data/anr/*'); T = '--ignore-crashes --ignore-security-exceptions --ignore-timeouts'
-    for seed in (2, 3, 21, 22, 2, 23, 24, 25):
+    for seed in (1, 2, 3, 2, 21, 1, 3):
         stop(); start(); time.sleep(6); t0 = time.time(); o = sh(f'monkey -p {PKG} -s {seed} --throttle 60 --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 2 {T} -v 4000 2>&1 | grep -E "ANR|NOT RESPONDING|Reason|finished|CRASH" | head -8', 700); say('seed', seed, round(time.time() - t0), o.strip()[:600], check_crash('anr'))
         for f in sh('ls /data/anr').split():
             x = sh(f'cat /data/anr/{f}', 90); say('FILE', f, len(x), re.search(r'Cmd line: (.*)', x)[1] if 'Cmd line' in x else ''); i = x.find('"main"'); print(x[:900] if i < 0 else x[i:i + 5200]); print('\n'.join(y[:160] for y in adb('logcat', '-d', '-v', 'time').splitlines() if 'ANR in' in y or 'Reason:' in y or 'Load:' in y)[-900:])
