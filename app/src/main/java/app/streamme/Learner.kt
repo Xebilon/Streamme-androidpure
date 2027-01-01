@@ -126,15 +126,15 @@ class Learner(private val app: AppModel) {
                     Bench.mark("films getting"); withContext(quiet) { download() }; Bench.mark("films got"); marks.edit().remove("tried").apply()
                 }
                 if (!gz.exists()) return@launch
-                // matched again when there is a new list, or when there are other films it knows nothing about
-                val sign = withContext(quiet) { var h = 7L; for (c in lib.movies) if (!b.asked(c) && (b.of(c) == null)) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
+                // matched again when there is a new list, or when the library has other films
+                val sign = withContext(quiet) { var h = 7L; for (c in lib.movies) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
                 if (marks.getString(f.name, "") == sign && listed(f).exists()) return@launch
                 getting = true
                 val facts = withContext(quiet) { val mine = coroutineContext[Job]; FilmList.match({ GZIPInputStream(gz.inputStream().buffered(64 * 1024), 64 * 1024) }, lib.movies, b) { mine?.isActive != false } }
                 if (facts.isEmpty()) return@launch
                 b.list(facts); news(); Bench.mark("films matched=${facts.size} of ${lib.movies.size}"); Bench.heap("films")
-                val now = withContext(quiet) { FactBook.write(listed(f), facts); var h = 7L; for (c in lib.movies) if (!b.asked(c) && b.of(c) == null) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
-                marks.edit().putString(f.name, now).apply()
+                withContext(quiet) { FactBook.write(listed(f), facts) }
+                marks.edit().putString(f.name, sign).apply()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { Diag.log(app.ctx, "film list: ${e.message}") } finally { getting = false }
         }
     }
