@@ -1,6 +1,7 @@
 from lib import *
 E = os.environ; P = E.get('PART')
 import importlib, threading
+from slow import limit
 if P == 'list':
     setup(); signin('small'); say('--- channel list in the player after another list, with the remote')
     for n in range(2):
@@ -80,7 +81,7 @@ if P == 'real':
     say('RESULT real', api, '1.0:', put('/tmp/r10.apk'), ver()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('runs 1.0', bool(pid()), texts()[:8]); a = sh(f'ls -la /data/data/{PKG}/files | head -5'); sh(f'am force-stop {PKG}; echo kept > /data/data/{PKG}/files/mark.txt')
     say('RESULT real', api, '1.1 over 1.0:', put('/tmp/r11.apk'), ver()); say('RESULT real kept:', sh(f'cat /data/data/{PKG}/files/mark.txt').strip()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('RESULT real runs 1.1', bool(pid()), texts()[:10]); shot('real11', 400); say('RESULT real 1.0 over 1.1:', put('/tmp/r10.apk')); say(check_crash('real'))
 if P == 'films':
-    setup(); t0 = uptime(); signin('real'); bench('notour'); say('RESULT films signed in', log.marks()[-1]); g = log.wait('^films got', 300); m = log.wait('^films matched', 300); say('RESULT films', g and g[0] - t0, m and (m[0] - t0, m[1]), [y for a, y in log.marks() if 'heap films' in y]); time.sleep(3)
+    setup(); limit(); t0 = uptime(); signin('real'); bench('notour'); say('RESULT films signed in', log.marks()[-1]); g = log.wait('^films got', 300); m = log.wait('^films matched', 300); say('RESULT films', g and g[0] - t0, m and (m[0] - t0, m[1]), [y for a, y in log.marks() if 'heap films' in y]); time.sleep(3)
     bench('known'); time.sleep(2); say('RESULT films', log.marks()[-1][1])
     for q in ('something funny', 'a funny film from the 90s', 'thrillers with Tom Hanks', 'films about sharks', 'like Titanic', 'a war film set in Vietnam', 'romantic comedies from the 80s'):
         for i in range(2): t = uptime(); bench('ask|' + q); r = log.wait('^ask ms', 90, t - 100); say('RESULT films ask', q, '->', r and r[1][:170])
@@ -94,13 +95,26 @@ if P == 'films':
 if P == 'dark':
     setup(); signin('small'); bench('notour'); bench('dark|1'); ctl(clear=1); t = uptime(); bench('play|live:1'); time.sleep(20); say('RESULT dark', [x for x in ctl(n=40)['log'] if '/live/' in x[1]], texts()[:8]); shot('dark')
 if P == 'tvstart':
-    setup(); signin('small'); bench('notour'); time.sleep(8)
+    setup(); limit(); signin('small'); bench('notour'); time.sleep(8)
     def opens(what):
         x = []
         for i in range(4): stop(); time.sleep(2); t = uptime(); start(); r = log.wait('home-shown', 60, t - 300); x.append([(y.split()[0], a - t) for a, y in log.marks() if a > t and y.split()[0] in ('activity', 'cache-read', 'built', 'home-rows', 'home-shown')]); time.sleep(1)
         say('RESULT tvstart', what, x)
     opens('as installed'); say(sh(f'cmd package compile -m speed-profile -f {PKG}').strip()); opens('speed-profile'); say(sh(f'cmd package compile -m speed -f {PKG}').strip()); opens('speed')
-    for i in range(2):
-        stop(); time.sleep(2); th = threading.Thread(target=lambda: run(['adb', 'shell', f'simpleperf record -a -f 1500 -g --duration 9 -o /data/local/tmp/t{i}.data'], 90)); th.start(); time.sleep(2.5); start(); th.join()
-    f = '/data/local/tmp/t1.data'; print(sh(f'simpleperf report -i {f} --sort comm --percent-limit 0.5 | head -30'))
-    print(sh(f'simpleperf report -i {f} --comms {PKG} --children --sort symbol --percent-limit 1 | cut -c1-190 | grep -v "^$" | head -260', 200), flush=True)
+    sh('atrace --list_categories | head -40')
+    stop(); time.sleep(2); th = threading.Thread(target=lambda: run(['adb', 'shell', f'atrace -b 30000 -t 14 -a {PKG} gfx view dalvik am wm res sched -o /data/local/tmp/tr.txt'], 120)); th.start(); time.sleep(2); log.clear(); t = uptime(); start(); r = log.wait('home-shown', 40); th.join(); say(log.marks()[:8]); p = None
+    for l in sh('logcat -d -v threadtime | grep BENCH | tail -3').splitlines(): p = l.split()[2]
+    st = {}; out = []; run_ = {}; T0 = None
+    for l in sh('cat /data/local/tmp/tr.txt', 120).splitlines():
+        m = re.match(r'\s*(.+?)-(\d+)\s+.*?\s([\d.]+): (\w+): (.*)', l)
+        if not m: continue
+        who, tid, ts, kind, x = m[1].strip(), m[2], float(m[3]) * 1000, m[4], m[5]
+        if kind != 'tracing_mark_write': continue
+        if x.startswith('B|'):
+            q = x.split('|', 2)
+            if q[1] != p: st.setdefault(tid, []).append(None); continue
+            T0 = T0 or ts; st.setdefault(tid, []).append((ts, q[2], who))
+        elif x.startswith('E') and st.get(tid):
+            b = st[tid].pop()
+            if b and ts - b[0] > 25: out.append((round(b[0] - T0), round(ts - b[0]), len(st[tid]), b[2], b[1][:110]))
+    print('\n'.join('%6d +%5d %s%s: %s' % (a, d, '  ' * n, w, x) for a, d, n, w, x in sorted(out)[:220]), flush=True)

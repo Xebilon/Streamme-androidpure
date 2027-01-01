@@ -51,17 +51,6 @@
   "part": "films"
  },
  {
-  "run": "extra",
-  "part": "films",
-  "name": "and15-films",
-  "api": 35,
-  "vram": "4096M",
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
   "arch": "x86",
   "target": "android-tv",
   "profile": "tv_1080p",
@@ -84,39 +73,6 @@
   "part": "dark",
   "name": "and13-dark",
   "api": 33,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "a",
-  "name": "and15-a",
-  "api": 35,
-  "vram": "4096M",
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "b",
-  "name": "and15-b",
-  "api": 35,
-  "vram": "4096M",
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "c",
-  "name": "and15-c",
-  "api": 35,
-  "vram": "4096M",
   "users": "",
   "core": 0,
   "ram": 0,

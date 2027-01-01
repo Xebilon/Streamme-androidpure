@@ -227,7 +227,7 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
     }
 
     private var shown = false
-    override val dark: Boolean get() = app.streamme.Bench.dark && curUrl.endsWith("/1.ts") || !shown && player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+    override val dark: Boolean get() = Bench.dark && curUrl.substringAfterLast('/').startsWith("1.") || !shown && player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
     private var curUrl = ""
     private var curExt = ""
     private val extraSubs = mutableListOf<MediaItem.SubtitleConfiguration>()
