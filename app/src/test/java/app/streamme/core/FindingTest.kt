@@ -45,7 +45,7 @@ class FindingTest {
     @Test fun peopleAreFound() {
         val more = cat.moreWith(lib.title("movie:1")!!, "Ridley Scott", "Sigourney Weaver, Tom Skerritt")
         assertEquals(listOf("Sigourney Weaver"), more.map { it.first }); assertEquals(2, more[0].second.size)   // one other Ridley Scott film isn't a row
-        val r = Search.run(lib, "sigourney") { book.of(it)?.people.orEmpty() }; assertEquals(3, r.movies.size); assertEquals(1, Search.run(lib, "aniston").series.size)
+        val r = Search.run(lib, "sigourney") { book.of(it) }; assertEquals(3, r.movies.size); assertEquals(1, Search.run(lib, "aniston").series.size)
     }
 
     @Test fun askUnderstands() {

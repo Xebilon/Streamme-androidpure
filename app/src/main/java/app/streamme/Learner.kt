@@ -1,79 +1,148 @@
 package app.streamme
 
-import android.content.Context
+import android.os.Process
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.streamme.core.*
+import app.streamme.player.Diag
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Films' genres, years, lengths and people are only in their own details at the provider. StreamMe looks them up in the
- * background and keeps them: one at a time and slowly on its own (and only so many a day), faster while you filter or ask. Never while something
- * plays or StreamMe is in the background; slower if the provider is slow, and it stops if the provider stops answering.
+ * Films' genres, years, lengths and people aren't in the provider's list. Most of them come at once out of the film list
+ * that StreamMe downloads ([FilmList]). The rest, and the stories, are only in each film's own details at the provider:
+ * StreamMe looks those up one at a time and keeps them. Quicker while you filter or ask, slower while something plays, and
+ * at night while the device charges ([Night]). Slower too if the provider is slow, and it stops if the provider stops answering.
  */
 class Learner(private val app: AppModel) {
     var book = FactBook(); private set
     /** moves on every now and then as it learns: whatever uses the details is worked out again */
     var learned by mutableIntStateOf(0); private set
+    /** how many of the library's films it knows something about */
+    var known by mutableIntStateOf(0); private set
+    /** the film list is on its way */
+    var getting by mutableStateOf(false); private set
     private val queue = ArrayDeque<TitleCard>(); private val again = HashSet<String>()
-    private var jobs = SupervisorJob(); private var workers = 0; private var fast = false; private var gap = SLOW; private var fails = 0; private var done = 0; private var saved = 0
-    private var file: File? = null; private var loading: Job? = null
+    private var jobs = SupervisorJob(); private var workers = 0; private var fastUntil = 0L; private var gap = SLOW; private var fails = 0; private var done = 0; private var saved = 0
+    private var file: File? = null; private var loading: Job? = null; private var counting: Job? = null; private var lists: Job? = null
+    private val fast: Boolean get() = System.currentTimeMillis() < fastUntil
+    /** heavy work that nobody waits for */
+    private val quiet by lazy { Executors.newSingleThreadExecutor { r -> Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "films") }.asCoroutineDispatcher() }
 
     /** for another account, or after signing in */
     fun open(f: File) {
         if (f == file) return
         close(); file = f; book = FactBook(); learned++; val b = book
-        jobs = SupervisorJob(); loading = app.scope.launch(jobs) { withContext(Dispatchers.IO) { b.load(f) }; learned++ }
+        jobs = SupervisorJob(); loading = app.scope.launch(jobs) { withContext(Dispatchers.IO) { b.load(f); b.merge(Night.found(f)); b.listFrom(listed(f)) }; news() }
     }
-    fun close() { save(); jobs.cancel(); workers = 0; queue.clear(); again.clear(); fast = false; gap = SLOW; fails = 0; file = null }
+    fun close() { save(); jobs.cancel(); workers = 0; queue.clear(); again.clear(); fastUntil = 0; gap = SLOW; fails = 0; file = null; known = 0; getting = false }
 
+    private fun listed(f: File) = File(f.path.removeSuffix(".facts") + ".films")
+    private fun wanted() = app.has("genreFilter") || app.has("ask")
     private fun can() = app.library?.raw?.fromPlaylist == false
-    /** a little while after StreamMe opens: the newest films first */
-    fun start() { if (can() && (app.has("genreFilter") || app.has("ask"))) app.scope.launch(jobs) { delay(20_000); loading?.join(); fill(emptyList()) } }
+    private fun news() { learned++; val lib = app.library ?: return; val b = book; if (counting?.isActive == true) return
+        counting = app.scope.launch(jobs) { known = withContext(Dispatchers.Default) { lib.movies.count { b.of(it) != null } } } }
+
+    /** a little while after StreamMe opens: the film list, then the newest films first */
+    fun start() { if (!wanted()) return
+        news(); getList(6000); if (can()) app.scope.launch(jobs) { delay(20_000); loading?.join(); lists?.join(); fill(emptyList()) } }
+    /** back in StreamMe: what was found while it was closed */
+    fun back() { val f = file ?: return; val b = book; val n = Night.found(f); Night.pause(app.ctx); app.scope.launch(jobs) { val some = withContext(Dispatchers.IO) { n.exists().also { b.merge(n) } }; if (some) { news(); save() }; if (wanted()) getList(20_000) } }
+    /** closed or asleep: the rest can go on while the device charges */
+    fun away() {
+        val f = file ?: return; val lib = app.library ?: return
+        if (!wanted() || !can() || !app.has("nightLookup") || app.store["login"].asMap()["remember"] != true) { Night.pause(app.ctx); return }
+        val b = book; val a = app.account; val second = app.second; val saver = app.has("dataSaver")
+        app.later { Night.plan(app.ctx, f, lib.newestMovies.filter { !b.asked(it) }.sortedBy { b.of(it) != null }, a, second, app.tv, saver) { b.key(it) } }
+    }
+
     /** the filters or Ask StreamMe are in use: faster, and these films first */
-    fun hurry(first: List<TitleCard> = emptyList()) { if (!can()) return; fast = true; fails = 0; gap = 300; app.scope.launch(jobs) { loading?.join(); fill(first) } }
+    fun hurry(first: List<TitleCard> = emptyList()) { if (app.library == null) return; getList(0); if (!can()) return; fastUntil = System.currentTimeMillis() + 15 * 60_000; fails = 0; gap = FAST; app.scope.launch(jobs) { loading?.join(); fill(first) } }
     fun wanted(near: List<TitleCard>) { if (can()) { queue.addAll(near.filter { it.item.kind == Kind.MOVIE && book.of(it) == null }); run() } }
 
     private suspend fun fill(first: List<TitleCard>) {
         val lib = app.library ?: return; val b = book
-        val l = withContext(Dispatchers.Default) { (first + lib.newestMovies).distinct().filter { it.item.kind == Kind.MOVIE && b.of(it) == null } }
+        // what was asked for, then the films nothing is known about, then the ones without a story
+        val l = withContext(Dispatchers.Default) { val (none, some) = lib.newestMovies.filter { !b.asked(it) }.partition { b.of(it) == null }; (first.filter { it.item.kind == Kind.MOVIE && !b.asked(it) } + none + some).distinct() }
         queue.clear(); queue.addAll(l); run()
     }
     private fun run() { while (workers < (if (fast) 2 else 1) && queue.isNotEmpty()) { workers++; val mine = jobs; app.scope.launch(mine) { try { work() } finally { if (mine === jobs) workers-- } } } }
-    private val counted = app.ctx.getSharedPreferences("learner", Context.MODE_PRIVATE)
-    private fun day() = System.currentTimeMillis() / 86_400_000L
-    private fun today() = if (counted.getLong("day", 0) == day()) counted.getInt("n", 0) else 0
-    private fun count() { if (!fast) counted.edit().putInt("n", today() + 1).putLong("day", day()).apply() }
+    private fun least() = if (app.watching) WATCHING else if (fast) FAST else SLOW
     private suspend fun work() {
         while (true) {
-            while (app.watching || !app.visible || !app.online) delay(4000)
-            if (!fast && today() >= A_DAY) { delay(600_000); continue }   // enough for today, unless someone asks
+            while (!app.visible && !app.watching || !app.online || app.saverOn() && !fast) delay(4000)
             val c = queue.removeFirstOrNull() ?: break
-            if (book.of(c) != null) continue
-            count(); val t = System.nanoTime()
+            if (book.asked(c)) continue
+            val t = System.nanoTime()
             try {
                 book.learn(c, app.apiFor(c.item.id).movieInfo(c.item)); fails = 0
-                gap = if (System.nanoTime() - t > 4_000_000_000L) minOf(gap * 2, 20_000) else maxOf(if (fast) 300 else SLOW, gap * 8 / 10)
+                gap = if (System.nanoTime() - t > 4_000_000_000L) minOf(gap * 2, 20_000) else maxOf(least(), gap * 8 / 10)
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 fails++; gap = minOf(gap * 2, 20_000); if (again.add(c.key)) queue.addLast(c)
                 if (fails >= 8) { queue.clear(); break }   // the provider isn't answering: leave it alone for now
             }
-            if (++done % 25 == 0 || done == 6) learned++
+            if (++done % 25 == 0 || done == 6) news()
             if (done % 200 == 0) save()
             delay(gap)
         }
-        learned++; save()
+        news(); save()
     }
-    private companion object { const val SLOW = 5000L; const val A_DAY = 700 }
     fun save() { val f = file ?: return; val b = book; if (b.version == saved) return; saved = b.version; app.later { b.save(f) } }
+
+    /* ---------- the film list ---------- */
+    private val gz = File(app.ctx.noBackupFilesDir, "films.gz")
+    private val marks = app.ctx.getSharedPreferences("films", android.content.Context.MODE_PRIVATE)
+    /** when the list on this device was made; 0: there is none */
+    val listFrom: Long get() = if (gz.exists()) gz.lastModified() else 0
+    private fun getList(wait: Long) {
+        if (lists?.isActive == true || app.library == null) return
+        lists = app.scope.launch(jobs) {
+            delay(wait); loading?.join(); val f = file ?: return@launch; val lib = app.library ?: return@launch; val b = book
+            try {
+                val old = System.currentTimeMillis() - gz.lastModified() > 35L * 86_400_000
+                if ((!gz.exists() || old) && app.online && !app.saverOn() && System.currentTimeMillis() - marks.getLong("tried", 0) > 30 * 60_000) {
+                    marks.edit().putLong("tried", System.currentTimeMillis()).apply(); getting = !gz.exists()
+                    withContext(quiet) { download() }; marks.edit().remove("tried").apply()
+                }
+                if (!gz.exists()) return@launch
+                // matched again when there is a new list, or when there are other films it knows nothing about
+                val sign = withContext(quiet) { var h = 7L; for (c in lib.movies) if (!b.asked(c) && (b.of(c) == null)) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
+                if (marks.getString(f.name, "") == sign && listed(f).exists()) return@launch
+                getting = true
+                val facts = withContext(quiet) { val mine = coroutineContext[Job]; FilmList.match(GZIPInputStream(gz.inputStream().buffered(64 * 1024), 64 * 1024), lib.movies, b) { mine?.isActive != false } }
+                if (facts.isEmpty()) return@launch
+                b.list(facts); news()
+                val now = withContext(quiet) { FactBook.write(listed(f), facts); var h = 7L; for (c in lib.movies) if (!b.asked(c) && b.of(c) == null) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
+                marks.edit().putString(f.name, now).apply()
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { Diag.log(app.ctx, "film list: ${e.message}") } finally { getting = false }
+        }
+    }
+    private fun download() {
+        if (gz.parentFile!!.usableSpace < 120_000_000) throw IOException("There is too little free space for the film list")
+        val tmp = File(gz.path + ".tmp"); val c = URL(FilmList.ADDRESS + "films.gz").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 20_000; c.readTimeout = 60_000; c.setRequestProperty("User-Agent", Device.userAgent)
+            if (c.responseCode != 200) throw HttpStatus(c.responseCode)
+            val want = c.contentLength; c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it, 64 * 1024) } }
+            if (want > 0 && tmp.length() != want.toLong() || tmp.length() < 1000) throw IOException("The film list came only in part")
+            if (!tmp.renameTo(gz)) { gz.delete(); tmp.renameTo(gz) }
+        } finally { c.disconnect(); tmp.delete() }
+    }
+    private companion object { const val FAST = 300L; const val SLOW = 1500L; const val WATCHING = 4000L }
 }
 
 /** "Your own guide (XMLTV)": which addresses, which channels, and keeping it up to date. */

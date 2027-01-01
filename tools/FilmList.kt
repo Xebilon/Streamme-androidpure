@@ -46,7 +46,7 @@ private fun ask(what: String, query: String, atLeast: Int): List<List<String>> {
 private val MORE = listOf(
     "Horror" to "slasher|zombie|vampire|ghost|splatter|monster|haunted", "Crime" to "noir|neo-noir|detective|gangster|mafia|heist|police|whodunit|prison|trial", "Mystery" to "whodunit|detective", "Thriller" to "spy|giallo",
     "Comedy" to "parody|satire|satirical|slapstick|farce|mockumentary|stand-up|comic", "Drama" to "melodrama|docudrama|tragedy|tearjerker|coming-of-age", "Action" to "martial arts|superhero|disaster|swashbuckler|kung fu|wuxia|samurai",
-    "Adventure" to "pirate|swashbuckler|treasure", "Fantasy" to "fairy tale|sword and sorcery|magic", "Sci-Fi" to "dystopian|post-apocalyptic|cyberpunk|kaiju|space opera|time travel", "Family" to "children's|fairy tale", "History" to "period|epic|peplum|sword-and-sandal",
+    "Adventure" to "pirate|swashbuckler|treasure", "Fantasy" to "fairy tale|sword and sorcery|magic", "Sci-Fi" to "dystopian|post-apocalyptic|cyberpunk|kaiju|space opera|time[- ]travel", "Family" to "children's|fairy tale", "History" to "period|epic|peplum|sword-and-sandal",
     "Documentary" to "nature", "Music" to "concert|dance|opera", "Animation" to "cartoon|anime", "Romance" to "love story").map { (g, r) -> g to Regex("(?<![a-z])(?:$r)(?![a-z])") }
 private fun genresOf(label: String): List<String> { val s = Text.norm(label); return (Genres.all(s) + MORE.filter { it.second.containsMatchIn(s) }.map { it.first }).distinct() - "Kids" }
 
@@ -65,8 +65,10 @@ fun main(args: Array<String>) {
     for ((q, m) in ask("lengths", "SELECT ?f ?m WHERE { ?f wdt:P4947 ?t . ?f wdt:P2047 ?m }", 120_000)) f[q]?.let { x -> val n = m.toDoubleOrNull()?.toInt() ?: 0; if (n in 1..900 && (x.minutes == 0 || n < x.minutes)) x.minutes = n }
     val names = HashMap<String, String>(); for ((p, l) in ask("people", "SELECT DISTINCT ?p ?l WHERE { ?f wdt:P4947 ?t . ?f (wdt:P161|wdt:P57) ?p . ?p rdfs:label ?l . FILTER(LANG(?l)=\"en\" || LANG(?l)=\"mul\") }", 200_000)) if (l.length < 40 && ',' !in l) names[p] = l.trim()
     for ((q, p) in ask("directors", "SELECT ?f ?p WHERE { ?f wdt:P4947 ?t . ?f wdt:P57 ?p }", 200_000)) names[p]?.let { f[q]?.directors?.add(it) }
-    for ((q, p, n) in ask("actors", "SELECT ?f ?p ?n WHERE { ?f wdt:P4947 ?t . ?f wdt:P161 ?p . ?p wikibase:sitelinks ?n }", 900_000)) names[p]?.let { f[q]?.cast?.add(n.toInt() to it) }
-    for ((q, p, l, n) in ask("subjects", "SELECT ?f ?s ?l ?n WHERE { ?f wdt:P4947 ?t . ?f (wdt:P921|wdt:P840) ?s . ?s rdfs:label ?l . ?s wikibase:sitelinks ?n . FILTER(LANG(?l)=\"en\") }", 20_000)) if (p.isNotEmpty() && l.length < 40) f[q]?.about?.add(n.toInt() to l)
+    // the best known first; who acts a lot counts more than who is famous for something else ("Forrest Gump" has John Lennon in old pictures)
+    val acts = ask("actors", "SELECT ?f ?p ?n WHERE { ?f wdt:P4947 ?t . ?f wdt:P161 ?p . ?p wikibase:sitelinks ?n }", 900_000); val often = HashMap<String, Int>(); for (x in acts) often[x[1]] = (often[x[1]] ?: 0) + 1
+    for ((q, p, n) in acts) names[p]?.let { f[q]?.cast?.add((minOf(often.getValue(p), 40) * Math.log(2.0 + n.toInt()) * 100).toInt() to it) }
+    for ((q, p, l, n) in ask("subjects", "SELECT ?f ?s ?l ?n WHERE { ?f wdt:P4947 ?t . ?f (wdt:P921|wdt:P840) ?s . ?s rdfs:label ?l . ?s wikibase:sitelinks ?n . FILTER(LANG(?l)=\"en\") }", 20_000)) if (p.isNotEmpty() && l.length < 40) f[q]?.about?.add(n.toInt() to l.replace(",", ""))
     for ((q, l) in ask("original titles", "SELECT ?f ?l WHERE { ?f wdt:P4947 ?t . ?f wdt:P1476 ?l }", 150_000)) f[q]?.titles?.add(Text.titleKey(l))
     for ((q, l) in ask("titles", "SELECT ?f ?l WHERE { ?f wdt:P4947 ?t . ?f rdfs:label ?l . FILTER(LANG(?l) IN (\"en\",\"mul\",\"sv\",\"da\",\"nb\",\"de\",\"fr\",\"es\",\"it\")) }", 600_000)) f[q]?.titles?.add(Text.titleKey(l.replace(Regex("\\s*\\((?:\\d{4} )?[a-zA-ZåäöÅÄÖ]*\\s?(?:film|movie|\\d{4})[^)]*\\)$"), "")))
     for ((q, l) in ask("other titles", "SELECT ?f ?l WHERE { ?f wdt:P4947 ?t . ?f skos:altLabel ?l . FILTER(LANG(?l) IN (\"en\",\"sv\")) }", 50_000)) f[q]?.let { if (it.fame >= 12 && it.titles.size < 14) it.titles.add(Text.titleKey(l)) }
@@ -76,7 +78,7 @@ fun main(args: Array<String>) {
     GZIPOutputStream(gz.outputStream().buffered(), 1 shl 16).bufferedWriter().use { w ->
         w.write("StreamMe films\t1\t$stamp\t${all.size}\t${g.joinToString(",")}\n")
         for (x in all) w.write(listOf(x.tmdb, x.fame.toString(), x.year.toString(), x.minutes.toString(), x.genres.take(6).map { 'A' + g.indexOf(it) }.joinToString(""),
-            x.directors.distinct().take(2).joinToString(", "), x.cast.sortedByDescending { it.first }.map { it.second }.distinct().take(6).joinToString(", "), x.about.sortedByDescending { it.first }.map { it.second }.distinct().take(6).joinToString(", "),
+            x.directors.distinct().take(2).joinToString(", "), x.cast.sortedByDescending { it.first }.map { it.second }.distinct().take(8).joinToString(", "), x.about.sortedByDescending { it.first }.map { it.second }.distinct().take(6).joinToString(", "),
             x.titles.filter { it.isNotEmpty() && it.length < 80 }.joinToString("|")).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') } + "\n")
     }
     File(out, "films.json").writeText("{\"version\":1,\"at\":$stamp,\"films\":${all.size},\"bytes\":${gz.length()}}\n")

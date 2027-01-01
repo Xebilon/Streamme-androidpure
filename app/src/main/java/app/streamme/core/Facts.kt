@@ -6,12 +6,71 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-/** What a title's own details say. */
-class Fact(val genres: List<String>, val year: Int = 0, val minutes: Int = 0, val director: String = "", val cast: String = "", val plot: String = "", val original: String = "") {
+/**
+ * What a title's own details say. There can be a hundred thousand of them in memory, so the texts are kept packed, as
+ * bytes, and only unpacked when someone looks.
+ */
+class Fact(
+    genres: List<String>, val year: Int = 0, val minutes: Int = 0, director: String = "", cast: String = "", plot: String = "", original: String = "",
+    /** where it's set and what it's about, from the film list: "Vietnam, New York City" */
+    about: String = "",
+) {
+    val genres: List<String> = same(genres)
+    private val text: ByteArray = listOf(director, cast, original, plot, about).joinToString("\t") { it.replace('\t', ' ') }.trimEnd('\t').toByteArray()
+    private fun part(n: Int): String {
+        var from = 0; var k = 0
+        while (k < n) { while (from < text.size && text[from] != TAB) from++; if (from >= text.size) return ""; from++; k++ }
+        var to = from; while (to < text.size && text[to] != TAB) to++
+        return String(text, from, to - from, Charsets.UTF_8)
+    }
+    val director: String get() = part(0)
+    val cast: String get() = part(1)
+    /** the title in its own language */
+    val original: String get() = part(2)
+    val plot: String get() = part(3)
+    val about: String get() = part(4)
     /** directors and actors, ready to compare: "tom cruise" */
-    val people: List<String> by lazy { "$director,$cast".split(',').map { Text.squeeze(Text.norm(it)).trim() }.filter { ' ' in it }.distinct() }
-    /** what a search also looks through: the people, and the title in its own language */
-    val names: List<String> by lazy { if (original.isEmpty()) people else people + Text.norm(original) }
+    val people: List<String> get() = "$director,$cast".split(',').map { Text.squeeze(Text.norm(it)).trim() }.filter { ' ' in it }.distinct()
+
+    fun isEmpty() = genres.isEmpty() && year == 0 && minutes == 0 && text.isEmpty()
+    /** fills in what these details leave out */
+    fun with(o: Fact?): Fact = if (o == null || genres.isNotEmpty() && year > 0 && minutes > 0 && about.isNotEmpty() && cast.isNotEmpty() && director.isNotEmpty()) this
+        else Fact(genres.ifEmpty { o.genres }, if (year > 0) year else o.year, if (minutes > 0) minutes else o.minutes, director.ifEmpty { o.director }, cast.ifEmpty { o.cast }, plot.ifEmpty { o.plot }, original.ifEmpty { o.original }, about.ifEmpty { o.about })
+
+    /** Looks for the same words in very many [Fact]s, without unpacking them. Capitals and accents don't matter. For one thread. */
+    class Finder(words: String) {
+        private val q = Text.squeeze(Text.norm(words)).trim().toCharArray(); private var buf = CharArray(512)
+        /** in the people or the title in its own language; [name]: exactly someone's name */
+        fun inNames(f: Fact, name: Boolean = false): Boolean = find(f.text, 3, name)
+        fun anywhere(f: Fact): Boolean = find(f.text, 5, false)
+        private fun find(t: ByteArray, parts: Int, name: Boolean): Boolean {
+            if (q.isEmpty() || t.size < q.size) return false
+            if (buf.size < t.size) buf = CharArray(t.size)
+            var n = 0; var i = 0; var tabs = 0
+            while (i < t.size) {
+                val b = t[i].toInt()
+                if (b >= 0) { if (b == 9 && ++tabs == parts) break; buf[n++] = if (b in 65..90) (b + 32).toChar() else b.toChar(); i++ }
+                else if (b and 0xE0 == 0xC0 && i + 1 < t.size) { val c = (b and 0x1F shl 6) or (t[i + 1].toInt() and 0x3F); buf[n++] = if (c < PLAIN.size) PLAIN[c] else c.toChar(); i += 2 }
+                else if (b and 0xF0 == 0xE0 && i + 2 < t.size) { buf[n++] = ((b and 0x0F shl 12) or (t[i + 1].toInt() and 0x3F shl 6) or (t[i + 2].toInt() and 0x3F)).toChar(); i += 3 }
+                else { buf[n++] = '?'; i += 4 }
+            }
+            val first = q[0]
+            for (k in 0..n - q.size) {
+                if (buf[k] != first) continue
+                var m = 1; while (m < q.size && buf[k + m] == q[m]) m++
+                if (m < q.size) continue
+                if (!name || (k == 0 || buf[k - 1] == '\t' || buf[k - 1] == ',' || k > 1 && buf[k - 1] == ' ' && buf[k - 2] == ',') && (k + m == n || buf[k + m] == ',' || buf[k + m] == '\t')) return true
+            }
+            return false
+        }
+    }
+    private companion object {
+        const val TAB = 9.toByte()
+        /** the letters with accents, without */
+        val PLAIN = CharArray(0x250) { c -> Text.norm(c.toChar().toString()).firstOrNull() ?: c.toChar() }
+        private val lists = ConcurrentHashMap<List<String>, List<String>>()
+        fun same(l: List<String>): List<String> = lists[l] ?: run { if (lists.size > 5000) lists.clear(); lists[l] = l; l }
+    }
 }
 
 /** Sound and picture, from a film's details when the provider fills them in: "4K", "HDR", "HEVC", "5.1", "Dolby Digital". */
@@ -35,11 +94,13 @@ object Tech {
 /** Films' details, kept on the device. Series have theirs in the provider's list. */
 class FactBook {
     private val map = ConcurrentHashMap<String, Fact>()
+    /** from the film list: known at once, without asking the provider */
+    @Volatile private var listed: Map<String, Fact> = emptyMap()
     /** goes up with everything it learns */
     @Volatile var version = 0; private set
-    val size: Int get() = map.size
+    val size: Int get() = map.size + listed.size
 
-    private fun key(t: Title) = if (t.tmdb.isNotEmpty()) "t" + t.tmdb else t.key
+    fun key(t: Title) = if (t.tmdb.isNotEmpty()) "t" + t.tmdb else t.key
     private val series = ConcurrentHashMap<String, Fact>()
 
     /** null: not known (yet) */
@@ -49,18 +110,29 @@ class FactBook {
             if (genre.isNotEmpty()) return series.getOrPut(card.key) { Fact(Genres.of(genre), card.year.toIntOrNull() ?: 0, 0, card.pick { it.director }, card.pick { it.cast }, card.pick { it.plot }) }
         }
         for (v in card.versions) map[key(v)]?.let { return it }
+        val l = listed; if (l.isNotEmpty()) for (v in card.versions) l[key(v)]?.let { return it }
         return null
     }
+    /** the provider has been asked about this film (the film list alone has no story) */
+    fun asked(card: TitleCard): Boolean = card.versions.any { map.containsKey(key(it)) }
+    /** the films the list knows, by [key] */
+    fun list(facts: Map<String, Fact>) { listed = facts; version += 1000 }
+    fun listFrom(file: File) { if (file.exists()) { val b = FactBook(); b.load(file); if (b.map.isNotEmpty()) list(HashMap(b.map)) } }
 
-    fun learn(card: TitleCard, info: Map<*, *>) {
+    fun learn(card: TitleCard, info: Map<*, *>) = learn(card.versions.map { key(it) }, card.name, info)
+    fun learn(keys: List<String>, name: String, info: Map<*, *>) {
+        val f = read(name, info).with(keys.firstNotNullOfOrNull { listed[it] })
+        for (k in keys) map[k] = f
+        version++
+    }
+    /** out of the provider's answer about one film */
+    fun read(name: String, info: Map<*, *>): Fact {
         fun names(v: String, n: Int) = v.split(',').map { it.trim() }.filter { it.isNotEmpty() && it.length < 40 }.take(n).joinToString(", ")
         fun text(v: Any?) = Text.listOf(v).joinToString(", ")
-        val f = Fact(Genres.of(info["genre"]), listOf("releasedate", "release_date", "releaseDate").firstNotNullOfOrNull { info.str(it).take(4).toIntOrNull() } ?: 0,
+        return Fact(Genres.of(info["genre"]), listOf("releasedate", "release_date", "releaseDate").firstNotNullOfOrNull { info.str(it).take(4).toIntOrNull() } ?: 0,
             minutes(info.long("duration_secs"), info.str("duration")).takeIf { it > 0 } ?: info.int("episode_run_time"), names(text(info["director"]), 2), names(text(info["cast"]).ifEmpty { text(info["actors"]) }, 6),
             Text.squeeze(info.str("plot").ifEmpty { info.str("description") }).trim().take(260),
-            listOf("o_name", "original_name", "original_title").firstNotNullOfOrNull { info.str(it).trim().ifEmpty { null } }.orEmpty().let { if (Text.titleKey(it) == Text.titleKey(card.name)) "" else it.take(120) })
-        for (v in card.versions) map[key(v)] = f
-        version++
+            listOf("o_name", "original_name", "original_title").firstNotNullOfOrNull { info.str(it).trim().ifEmpty { null } }.orEmpty().let { if (Text.titleKey(it) == Text.titleKey(name)) "" else it.take(120) })
     }
     private fun minutes(seconds: Long, text: String): Int {
         if (seconds > 0) return Math.round(seconds / 60.0).toInt()
@@ -72,23 +144,28 @@ class FactBook {
         if (!file.exists()) return
         try {
             DataInputStream(file.inputStream().buffered(64 * 1024)).use { i ->
-                if (i.readInt() != MAGIC) return
-                repeat(i.readInt()) { map.putIfAbsent(i.readUTF(), Fact(i.readUTF().let { if (it.isEmpty()) emptyList() else it.split('|') }, i.readInt(), i.readInt(), i.readUTF(), i.readUTF(), i.readUTF(), i.readUTF())) }
+                val about = when (i.readInt()) { MAGIC -> false; MAGIC2 -> true; else -> return }
+                repeat(i.readInt()) { map.putIfAbsent(i.readUTF(), Fact(i.readUTF().let { if (it.isEmpty()) emptyList() else it.split('|') }, i.readInt(), i.readInt(), i.readUTF(), i.readUTF(), i.readUTF(), i.readUTF(), if (about) i.readUTF() else "")) }
             }
         } catch (_: IOException) {}
-        version++
+        version += 1000
     }
-    fun save(file: File) {
-        val all = HashMap(map); val tmp = File(file.path + ".tmp"); file.parentFile?.mkdirs()
+    fun save(file: File) = write(file, HashMap(map))
+    /** what was learned while StreamMe was closed: added, and the file is gone after that */
+    fun merge(file: File) { if (file.exists()) { load(file); file.delete() } }
+    companion object {
+        private const val MAGIC = 0x534D4631; private const val MAGIC2 = 0x534D4632
+    fun write(file: File, all: Map<String, Fact>) {
+        val tmp = File(file.path + ".tmp"); file.parentFile?.mkdirs()
         try {
             DataOutputStream(tmp.outputStream().buffered(64 * 1024)).use { o ->
-                o.writeInt(MAGIC); o.writeInt(all.size)
-                for ((k, f) in all) { o.writeUTF(k); o.writeUTF(f.genres.joinToString("|")); o.writeInt(f.year); o.writeInt(f.minutes); o.writeUTF(f.director); o.writeUTF(f.cast); o.writeUTF(f.plot); o.writeUTF(f.original) }
+                o.writeInt(MAGIC2); o.writeInt(all.size)
+                for ((k, f) in all) { o.writeUTF(k); o.writeUTF(f.genres.joinToString("|")); o.writeInt(f.year); o.writeInt(f.minutes); o.writeUTF(f.director); o.writeUTF(f.cast); o.writeUTF(f.plot); o.writeUTF(f.original); o.writeUTF(f.about) }
             }
             if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
         } catch (_: IOException) {} finally { tmp.delete() }
     }
-    private companion object { const val MAGIC = 0x534D4631 }
+    }
 }
 
 /** The library seen by genre, people and film series: what Home, the filters, a title's page and Ask StreamMe look things up in. */
@@ -118,13 +195,14 @@ class Catalog(val library: Library, val book: FactBook) {
 
     /* ---------- people ---------- */
     private class People(val titles: Map<String, Int>, val surnames: Map<String, Triple<String, Int, Int>>, val at: Int)
-    private var people: People? = null
+    // (let go of when memory is short; a few more films don't change who is known)
+    private var people = java.lang.ref.SoftReference<People>(null)
     private fun people(): People {
-        people?.takeIf { it.at == book.version }?.let { return it }
+        people.get()?.takeIf { book.version - it.at in 0..minOf(40, it.titles.size / 50) }?.let { return it }
         val at = book.version; val n = HashMap<String, Int>(); for (c in all) fact(c)?.people?.forEach { n[it] = (n[it] ?: 0) + 1 }
         val last = HashMap<String, Triple<String, Int, Int>>()
         for ((name, k) in n) { val s = name.substringAfterLast(' '); if (s.length < 4) continue; val o = last[s]; last[s] = if (o == null || k > o.second) Triple(name, k, (o?.third ?: 0) + k) else o.copy(third = o.third + k) }
-        return People(n, last, at).also { people = it }
+        return People(n, last, at).also { people = java.lang.ref.SoftReference(it) }
     }
     class Person(val name: String, val said: String)
     private val AFTER = Regex("\\b(?:by|with|starring|featuring|directed by)\\s+([\\p{L}\\p{N}'-]{4,})(?![\\p{L}\\p{N}])|\\b([\\p{L}\\p{N}'-]{4,}?)(?:'s)?\\s+(?:films?|movies?|series)\\b")
@@ -136,15 +214,15 @@ class Catalog(val library: Library, val book: FactBook) {
         val s = p.surnames[w] ?: return null
         return if (s.second >= 3 && s.second >= s.third * .7) Person(s.first, w) else null
     }
-    fun isDirector(name: String): Boolean { var d = 0; var c = 0; for (x in all) { val f = fact(x) ?: continue; if (name in Text.norm(f.director)) d++ else if (name in Text.norm(f.cast)) c++ }; return d > c }
+    fun isDirector(name: String): Boolean { val who = Fact.Finder(name); var d = 0; var c = 0; for (x in all) { val f = fact(x)?.takeIf { who.inNames(it) } ?: continue; if (name in Text.norm(f.director)) d++ else if (name in Text.norm(f.cast)) c++ }; return d > c }
 
     /** "More with Tom Cruise": the director and cast, each with the other titles they're in */
     fun moreWith(card: TitleCard, director: String, cast: String): List<Pair<String, List<TitleCard>>> {
         val names = (director.split(',').take(1) + cast.split(',')).map { it.trim() }.filter { n -> n.length in 4..40 && n.split(' ').size in 2..4 && n.all { it.isLetter() || it in " .'-" } }.distinct().take(5)
         val used = hashSetOf(card); val out = ArrayList<Pair<String, List<TitleCard>>>()
         for (n in names) {
-            val q = Text.norm(n)
-            val l = library.titles(card.item.kind).filter { it !in used && (q in it.item.search || fact(it)?.people?.contains(q) == true) }.take(18)
+            val q = Text.norm(n); val who = Fact.Finder(n)
+            val l = library.titles(card.item.kind).filter { it !in used && (q in it.item.search || fact(it)?.let { f -> who.inNames(f, true) } == true) }.take(18)
             if (l.size >= 2) { out.add(n to l); used.addAll(l) }
             if (out.size == 2) break
         }
@@ -221,13 +299,15 @@ data class Filter(
     /** these need a film's own details, which are looked up little by little */
     val needsDetails: Boolean get() = genres.isNotEmpty() || notGenres.isNotEmpty() || from > 0 || to > 0 || length.isNotEmpty() || person.isNotEmpty()
 
+    private val who by lazy { Fact.Finder(person) }
+
     fun fits(c: TitleCard, cat: Catalog, seen: (TitleCard) -> Boolean): Boolean {
         if (genres.isNotEmpty() || notGenres.isNotEmpty()) { val g = cat.genres(c); if (!g.containsAll(genres) || notGenres.any { it in g }) return false }
         if (language.isNotEmpty() && c.versions.none { Library.languageFits(it, language) }) return false
         if (fourK && c.versions.none { "4K" in it.tidy.quality }) return false
         if (from > 0 || to > 0) { val y = cat.year(c); if (y == 0 || y < from || (to > 0 && y > to)) return false }
         if (length.isNotEmpty()) { val m = cat.fact(c)?.minutes ?: 0; if (m == 0 || (when (length) { "short" -> m >= 90; "long" -> m <= 120; else -> m < 90 || m > 120 })) return false }
-        if (person.trim().length >= 3) { val q = Text.squeeze(Text.norm(person)).trim(); if (cat.fact(c)?.people.orEmpty().none { q in it }) return false }
+        if (person.trim().length >= 3) { if (cat.fact(c)?.let { who.inNames(it) } != true) return false }
         if (rating > 0 && c.rating < rating) return false
         if (service.isNotEmpty() && c.versions.none { it.tidy.service == service }) return false
         return !(unseen && seen(c))

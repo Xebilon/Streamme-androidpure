@@ -74,6 +74,12 @@ object Names {
         }
         return null
     }
+    /** "Title - 2019" ("Blade Runner 2049" has no dash, and is a title) */
+    fun dashYear(s: String): Boolean {
+        val n = s.length; if (n < 8 || !isYear(s.substring(n - 4))) return false
+        var i = n - 5; if (!Text.isSpace(s[i])) return false; while (i > 0 && Text.isSpace(s[i])) i--
+        return i > 1 && (s[i] == '-' || s[i] == '\u2013') && Text.isSpace(s[i - 1]) && Text.hasLetters(s.substring(0, i))
+    }
     private fun mayBareYear(s: String): Boolean { for (i in 1 until s.length - 3) if (s[i] in '1'..'2' && Text.isSpace(s[i - 1]) && (1..3).all { s[i + it] in '0'..'9' }) return true; return false }
     private val PLAIN_TAGS = ("4k uhd 2160p 1080p 720p 480p fhd fullhd hd sd hq hdr hdr10 dv dolbyvision hevc h264 h265 x264 x265 3d imax multi multisub multisubs multiaudio multilang dual dualaudio " +
         "subbed dubbed sub subs dub vostfr vost extended remastered uncut directorcut directorscut theatrical nordic cam ts web webdl webrip bluray bdrip dvdrip only engsub").split(' ').toSet()
@@ -164,6 +170,7 @@ object Names {
         else if (mayBareYear(s)) {
             val bm = YEAR_BARE.find(s)   // "Zootopia 2 2025 (Svensk Text)", "Title 2022 4K HDR"
             if (bm != null && isYear(bm.groupValues[2]) && bm.groupValues[3].isNotBlank()) { year = bm.groupValues[2]; after = bm.groupValues[3]; s = bm.groupValues[1] }
+            else if (dashYear(s)) { year = s.takeLast(4); s = s.dropLast(4).trimEnd().dropLast(1).trimEnd() }
         }
         fun note(txt: String) {
             val aSub = has(txt, "sub")

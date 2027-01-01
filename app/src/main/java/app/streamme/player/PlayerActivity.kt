@@ -175,6 +175,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
     private var verWait = "normal"          // Settings: quick 5 s, normal 8 s, patient 15 s for a picture
     private var attemptAt = 0L              // when this try started (0 = not watching)
     private var gotPicture = false
+    private var darkSince = 0L              // sound, but no picture (0 = there is one, or it isn't playing)
     private var buffering = false
     private var freezeSince = 0L
     private var goodSince = 0L
@@ -674,7 +675,7 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         hideError()
         spinner.isVisible = true
         val (url, ext) = replayUrl?.let { it to "ts" } ?: curUrls()[urlIdx.coerceAtMost(curUrls().lastIndex)]
-        attemptAt = SystemClock.elapsedRealtime(); gotPicture = false; freezeSince = 0; goodSince = 0; lastStartMs = startMs
+        attemptAt = SystemClock.elapsedRealtime(); gotPicture = false; freezeSince = 0; darkSince = 0; goodSince = 0; lastStartMs = startMs
         ensureEngine()
         langApplied = false
         engine?.preferLanguages(audioPref(), subPref())
@@ -756,6 +757,12 @@ class PlayerActivity : ComponentActivity(), EngineListener {
         override fun run() {
             ui.postDelayed(this, 1000)
             val it = items.getOrNull(index) ?: return
+            // sound without its picture for 8 seconds: another version, or the other player
+            val e = engine
+            if (started && attemptAt > 0 && !errorPanel.isVisible && !backgrounded && e != null && e.isPlaying && e.dark) {
+                if (darkSince == 0L) darkSince = SystemClock.elapsedRealtime()
+                else if (SystemClock.elapsedRealtime() - darkSince > 8000) { darkSince = Long.MAX_VALUE / 2; if (canSwitch(it) || !triedOther) onError("There is sound, but no picture", true); return }
+            } else if (darkSince < Long.MAX_VALUE / 2 || e?.dark == false) darkSince = 0
             if (!started || attemptAt == 0L || errorPanel.isVisible || !canSwitch(it) && !(isLive && gotPicture)) return   // (a live channel with one version connects again when it freezes)
             val now = SystemClock.elapsedRealtime()
             val (startW, frzW) = verWaits()
