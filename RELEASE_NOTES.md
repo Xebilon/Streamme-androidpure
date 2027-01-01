@@ -12,5 +12,6 @@
 - **4K and multi-view** keep less ready in memory on devices that have little of it.
 
 ### Smoother
+- **Very large libraries on small TV boxes** need about a third less memory. On a box with 1 GB, Android could close the app during the first sign-in or while it opened.
 - Long lists are sorted and filtered without making the screen stutter.
 - A big library opens a little quicker.
