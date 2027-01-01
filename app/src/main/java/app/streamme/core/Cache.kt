@@ -70,12 +70,12 @@ object Cache {
     fun load(file: File): RawLibrary? {
         if (!file.exists()) return null
         return try {
-            DataInputStream(BufferedInputStream(file.inputStream(), 64 * 1024)).use { i ->
+            In(BufferedInputStream(file.inputStream(), 64 * 1024)).use { i ->
                 if (i.readInt() != MAGIC || i.readInt() != VERSION) return null
                 val playlist = i.readBoolean(); val at = i.readLong()
                 val cats = Kind.entries.associateWith { i.list { Category(text(), text()) } }
                 val channels = i.items {
-                    val id = text(); val name = text(); val logo = text(); val cat = text(); val n = readInt(); val url = text(); val cu = readBoolean(); val days = readInt(); val epg = text(); val src = readByte().toInt()
+                    val id = text(); val name = text(); val logo = text(); val cat = short(); val n = readInt(); val url = text(); val cu = readBoolean(); val days = readInt(); val epg = text(); val src = readByte().toInt()
                     Channel(id, name, logo, cat, n, url, cu, days, epg, src, ChannelName(text(), readDouble(), readBoolean()))
                 }
                 val movies = i.items { title(Kind.MOVIE) }; val series = i.items { title(Kind.SERIES) }
@@ -84,6 +84,14 @@ object Cache {
         } catch (_: IOException) { null } catch (_: RuntimeException) { null }
     }
 
+    /** Years, categories and the like are the same few words over and over: each is kept once, not with every title. */
+    private class In(i: java.io.InputStream) : DataInputStream(i) {
+        private val words = HashMap<String, String>(); private val lists = HashMap<List<String>, List<String>>()
+        fun one(s: String): String = if (s.length > 40) s else words[s] ?: s.also { if (words.size < 20_000) words[s] = s }
+        fun one(l: List<String>): List<String> = if (l.isEmpty()) emptyList() else lists[l] ?: l.also { if (lists.size < 5_000) lists[l] = l }
+    }
+    private fun In.short(): String = one(text())
+    private fun In.shorts(): List<String> = one(list { short() })
     private fun DataOutputStream.text(s: String) { val b = s.toByteArray(Charsets.UTF_8); writeInt(b.size); write(b) }
     private fun DataInputStream.text(): String {
         val n = readInt(); if (n == 0) return ""
@@ -91,12 +99,13 @@ object Cache {
         val b = ByteArray(n); readFully(b); return String(b, Charsets.UTF_8)
     }
     private inline fun <T> DataOutputStream.list(l: List<T>, each: DataOutputStream.(T) -> Unit) { writeInt(l.size); for (x in l) each(x) }
-    private inline fun <T> DataInputStream.list(each: DataInputStream.() -> T): List<T> {
+    private inline fun <T> In.list(each: In.() -> T): List<T> {
         val n = readInt(); if (n < 0 || n > 5_000_000) throw IOException("Damaged")
+        if (n == 0) return emptyList()
         val out = ArrayList<T>(minOf(n, 100_000)); repeat(n) { out.add(each()) }; return out
     }
 
-    private inline fun <T> DataInputStream.items(each: DataInputStream.() -> T): List<T> {
+    private inline fun <T> In.items(each: In.() -> T): List<T> {
         val out = ArrayList<T>(); while (true) { when (readByte().toInt()) { 0 -> return out; 1 -> out.add(each()); else -> throw IOException("Damaged") } }
     }
 
@@ -111,11 +120,11 @@ object Cache {
         val n = t.tidy
         text(n.title); text(n.year); list(n.quality) { text(it) }; list(n.langs) { text(it) }; list(n.extra) { text(it) }; text(n.dub); text(n.sub); text(n.service); writeBoolean(n.cam); writeBoolean(n.musicVideo)
     }
-    private fun DataInputStream.title(k: Kind): Title {
-        val id = text(); val full = text(); val logo = text(); val cat = text(); val ext = text(); val url = text(); val direct = text(); val rating = readDouble(); val added = readLong(); val tmdb = text(); val adult = readBoolean()
-        val year = text(); val plot = text(); val bd = text(); val genre = text(); val cast = text(); val dir = text(); val src = readByte().toInt()
+    private fun In.title(k: Kind): Title {
+        val id = text(); val full = text(); val logo = text(); val cat = short(); val ext = short(); val url = text(); val direct = text(); val rating = readDouble(); val added = readLong(); val tmdb = text(); val adult = readBoolean()
+        val year = short(); val plot = text(); val bd = text(); val genre = short(); val cast = text(); val dir = text(); val src = readByte().toInt()
         val eps = list { Episode(text(), readInt(), readInt(), text(), text(), text(), text()) }
-        val n = TitleName(text(), text(), list { text() }, list { text() }, list { text() }, text(), text(), text(), readBoolean(), readBoolean())
+        val n = TitleName(text().let { if (it == full) full else it }, short(), shorts(), shorts(), shorts(), short(), short(), short(), readBoolean(), readBoolean())
         // (version 1.1 didn't read the year in "Title - 2019")
         return Title(k, id, full, logo, cat, ext, url, direct, rating, added, tmdb, adult, year, plot, bd, genre, cast, dir, src, eps, if (n.year.isEmpty() && Names.dashYear(n.title)) null else n)
     }
