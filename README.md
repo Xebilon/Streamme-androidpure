@@ -137,7 +137,7 @@ Tap a group to open it.
 
 - **Customize Home:** hide rows or change their order, for each profile.
 - Home with a rotating banner, **Continue watching** (including the next episode), **On now**, **Because you watched…**, **New episodes**, **Top rated**, **From Netflix / Disney+ / Apple TV+…** and genre rows.
-- **Advanced filters** on Movies and Series: **genre** (pick several, or rule one out), **released** (a quick span like *1980s* or *last 2 years*, or any years *from* and *to*), **length**, **with an actor or director**, language (Swedish speech, Swedish subtitles, Nordic, English), quality, rating, streaming service and *not watched yet*. They use each title's own details at your provider (what a film's page shows), not the names of its categories. Series have them in the list; for films StreamMe looks them up in the background, the films on the page you're on first, and keeps them on the device.
+- **Advanced filters** on Movies and Series: **genre** (pick several, or rule one out), **released** (a quick span like *1980s* or *last 2 years*, or any years *from* and *to*), **length**, **with an actor or director**, language (Swedish speech, Swedish subtitles, Nordic, English), quality, rating, streaming service and *not watched yet*. They use each title's own details, not the names of its categories. Series have them in your provider's list. For films StreamMe downloads a **film list** once a month (about 17 MB: genres, year, length, director, actors and subjects of some 280,000 films, made from [Wikidata](https://www.wikidata.org)) and matches it with your library on the device. Films that aren't in it are looked up at your provider little by little: the ones your filter or question is about first, slowly while you watch, and while the device charges if you leave *Look up films while you sleep* on.
 - **Ask StreamMe:** say or type what you'd like to watch, like *"a funny film from the 90s"*, *"films like Alien"*, *"with Tom Cruise"*, *"by Ridley Scott"*, *"thrillers between 1985 and 1995"*, *"short comedies"* or *"films about sharks"*, then narrow it down: *only series*, *newer*, *something else*, *not scary*. *Like* a title finds titles with the same genres first (it looks the title up if it has to), then the same director and actors, about the same years. It understands genres, moods, years and spans, languages, ratings, length, people, story words and titles in your library. It all happens on the device, and nothing is sent anywhere.
 - **Surprise me** picks a well-rated title you haven't seen, leaning towards the genres you watch most.
 - **Search** that tolerates typos and spaces (*tv4* finds both *TV4* and *TV 4*), remembers recent searches, matches original titles and supports **voice search** on remotes with a microphone. It also finds **programmes in the TV guide** of your channels.
@@ -266,7 +266,7 @@ Providers fill in the Xtream API in very different ways. StreamMe reads what is 
 | TMDB ID | Reads `tmdb`, `tmdb_id`, `tmdbId` and similar fields, or a themoviedb.org link. Without one, titles are grouped by cleaned-up name and year. |
 | Lists such as genres, cast and backdrops | Accepts real lists, JSON text, `"['a', 'b']"` text or comma-separated text. |
 | Language and quality | Read from prefixes (`EN -`, `SE -`, `NF -`, `4K-SC -`), brackets and notes such as *(Svenskt Tal)* or *(Svensk Text)*, and from category names. |
-| Genres | Each title's own genres: for series from the list, for films from their details, looked up quietly in the background (the films on the page you're on first) and remembered. The names of the provider's categories aren't used as genres in the filter. |
+| Genres | Each title's own genres: for series from the list, for films from the film list, or from their details at your provider, and remembered. The names of the provider's categories aren't used as genres in the filter. |
 | Clock and time zone | Taken from `server_info`, so the guide does not drift. |
 | Missing fields | Everything is optional. Missing posters, plots or guides simply aren't shown. |
 
@@ -315,7 +315,7 @@ Settings open from the gear in the menu on the left (on a phone, at the top), or
 ## Privacy
 
 - Your sign-in, lists, history and settings are stored **only on your device**. They are left out of Google's backup in the cloud, and signing out removes the password and everything that uses it.
-- The app talks to **your provider's server**, loads the poster and backdrop images that the provider's data points to, asks **GitHub** whether there's a new version. For *Skip intro* it asks **TheIntroDB** about the episode you're watching (the series' TMDB number, season and episode only). *Play on your TV* stays on your home network. Nothing else.
+- The app talks to **your provider's server**, loads the poster and backdrop images that the provider's data points to, asks **GitHub** whether there's a new version, and fetches the film list there (the whole list; the matching happens on the device, so nothing about your films is sent). For *Skip intro* it asks **TheIntroDB** about the episode you're watching (the series' TMDB number, season and episode only). *Play on your TV* stays on your home network. Nothing else.
 - No accounts, no analytics, no ads, no tracking.
 - *Backup* writes a file that you control. It has no passwords in it: after restoring it on another device you type a second provider's password again. It does show what you watch, so keep it private.
 - Downloads are stored in the app's own folder on the device and are deleted with the app.
@@ -353,8 +353,8 @@ These were confirmed on real devices in the older app: **sound with the screen o
 | **Several guide addresses** | A guide that can't be read is skipped (the setup says which). | Remove that address. |
 | **Play on your TV** | StreamMe has to be open on the TV box, and the phone and TV on the same home network; some routers keep devices apart (guest networks, "AP isolation"). If StreamMe is in the background, newer Android versions may not let it come to the front by itself. | Open StreamMe on the TV, or turn the feature off. |
 | **Continue watching on the TV home screen** | Google TV decides which apps' rows it shows, and may not show apps from outside the Play Store. | Turn it off; StreamMe's own Continue watching row is unaffected. |
-| **Advanced filters** | Each film's own genres are looked up from its details in the background, the films on the page you're on first. Until a film's are known, a genre filter leaves it out (the panel says how many are known so far). | Turn off *Advanced filters*. |
-| **Ask StreamMe** | It understands set words and phrases in English, not everything; it says when it doesn't. People, length and story words only work for films whose details StreamMe has looked up so far. | Turn off *Ask StreamMe*. |
+| **Advanced filters** | The film list knows most well-known films, but not all, and its genres are sometimes fewer than your provider's. The others are looked up little by little. Until a film's genres are known, a genre filter leaves it out (the panel says how many are known so far). | Turn off *Advanced filters*. |
+| **Ask StreamMe** | It understands set words and phrases in English, not everything; it says when it doesn't. People, length and subjects only work for films in the film list or looked up so far, and words from the story only for films looked up at your provider. | Turn off *Ask StreamMe*. |
 | **Cast to a Chromecast** | Not yet tried with a real Chromecast. Some files can't be cast (a Chromecast doesn't play AVI, and most can't play MKV), and StreamMe says so. | Turn off *Cast to a Chromecast* to hide the button. |
 | **Remember the picture per title** | Keeps Fit, Zoom, Stretch, 16:9 or 4:3 for each channel, film and series. | Pick *Fit* again in the player, or turn off *Remember the picture per title*. |
 | **Offline notice** | It could show by mistake on some networks, such as wired TV boxes or hotel Wi-Fi. | Turn off *Offline notice*. |
@@ -510,7 +510,8 @@ app/src/main/java/app/streamme/
   MainActivity   The app's one window, and where it meets Android: voice, shortcuts, casting, the network
   AppModel       The app's state, and everything you can do in it
   Features       Every feature with a switch
-  Learner        Films' details, looked up in the background; and your own guides
+  Learner        Films' details: the film list, and looking up the rest; and your own guides
+  Night          Looking up films while the device charges
   TvLink         Play on your TV
   Updates        New versions from GitHub
   core/          Everything that doesn't need Android: reading providers and playlists, joining versions,
@@ -521,5 +522,6 @@ app/src/main/java/app/streamme/
                  Setups, Windows, Parts (buttons, pictures…)
   player/        The full-screen player with its engines (ExoPlayer, VLC), multi-view, recordings, downloads,
                  reminders, casting, subtitles, setting up a TV, the widget and the TV home screen's row
+tools/FilmList.kt Makes the film list from Wikidata; runs once a month on GitHub (film-list.yml)
 app/src/test/    Tests for core, and a tour through the screens on a phone, a tablet and a TV
 ```

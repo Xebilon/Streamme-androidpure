@@ -109,6 +109,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
+        <service android:name=".NightJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".player.EpisodeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".player.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".player.RecordService" android:exported="false" android:foregroundServiceType="dataSync" />

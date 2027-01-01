@@ -271,10 +271,15 @@ class CoreTest {
         runBlocking { l.update(api, other, first.library, file) }
         val a = Cache.load(file)!!
         assertEquals(first.library.movies.map { it.id to it.name }, a.movies.map { it.id to it.name }); assertEquals(first.library.channels.map { it.id }, a.channels.map { it.id }); assertEquals("5", a.channels[1].cat); assertEquals(3, a.channels[1].number); assertEquals(a.savedAt, Cache.savedAt(file))
+        // the first sign-in on a small device gives the same library
+        val said = ArrayList<Step>(); val small = runBlocking { Loader({ clock }, { "date" }) { said.clear(); said.addAll(it) }.loadCarefully(api, other, file) }
+        assertEquals(first.library.movies.map { it.key to it.name }, small.library.movies.map { it.key to it.name }); assertEquals(first.library.channels.map { it.key }, small.library.channels.map { it.key }); assertEquals(first.library.categories, small.library.categories)
+        assertTrue(small.missing.isEmpty()); assertTrue(said.all { it.state == Step.State.DONE }); assertEquals("1,000", said.first { it.label == Loader.MOVIES }.detail)
         f.fail = true
         val u = runBlocking { l.update(api, null, a, file) }; assertTrue(u.missing.isEmpty()); assertEquals(1000, Cache.load(file)!!.movies.size)
         // no films at the first sign-in: told, and asked for again
         val none = runBlocking { l.load(api) }; assertEquals(setOf(Kind.MOVIE), none.missing); assertEquals(setOf(Kind.MOVIE), runBlocking { l.update(api, null, none.library, file) }.missing)
+        assertEquals(setOf(Kind.MOVIE), runBlocking { l.loadCarefully(api, null, file) }.missing)
         f.fail = false; assertTrue(runBlocking { l.update(api, null, none.library, file) }.missing.isEmpty()); assertEquals(1000, Cache.load(file)!!.movies.size)
         assertEquals(0, file.parentFile!!.listFiles { x -> x.name.startsWith(file.name + ".") }!!.size); file.delete()
     }

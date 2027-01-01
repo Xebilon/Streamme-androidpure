@@ -99,9 +99,9 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         if (q.min > 0) l = l.filter { it.rating >= q.min }
         if (q.lang.isNotEmpty()) l = l.filter { speaks(it, q.lang) }
         if (q.unseen) l = l.filter { !seen(it) }
-        for (p in q.people) l = l.filter { cat.fact(it)?.people?.contains(p) == true }
+        for (p in q.people) { val who = Fact.Finder(p); l = l.filter { c -> cat.fact(c)?.let { who.inNames(it, true) } == true } }
         if (q.length.isNotEmpty()) l = l.filter { x -> val m = if (x.item.kind == Kind.MOVIE) cat.fact(x)?.minutes ?: 0 else 0; m > 0 && when (q.length) { "short" -> m < 95; "long" -> m > 130; else -> m <= 120 } }
-        val words = q.about + q.words; if (words.isNotEmpty()) l = l.filter { mentions(it, words) }
+        val words = q.about + q.words; if (words.isNotEmpty()) { val find = words.map { Fact.Finder(stem(it)) }; l = l.filter { c -> val f = cat.fact(c); words.indices.all { i -> stem(words[i]) in c.item.search || f != null && find[i].anywhere(f) || c.versions.any { it.plot.isNotEmpty() } } && mentions(c, words) } }
         if (like != null && q.sort.isEmpty()) return l
         val seed = "${q.genres}${q.kind}${q.from}${q.to}${q.lang}${if (q.sort == "random") q.page else 0}"
         fun chance(x: TitleCard) = Text.hash(seed + x.key) % 1000 / 1000.0
@@ -114,8 +114,18 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
 
     /** every word in the title, the story or the names ("sharks" finds "shark") */
     private fun mentions(c: TitleCard, words: List<String>): Boolean {
-        val f = cat.fact(c); val t = " " + Text.words("${c.name} ${f?.plot ?: c.pick { it.plot }} ${f?.director.orEmpty()} ${f?.cast.orEmpty()}").joinToString(" ") + " "
-        return words.all { w -> val stem = if (w.endsWith("ies")) w.dropLast(3) + "y" else w.removeSuffix("s").let { if (w.endsWith("es")) w.dropLast(2) else it }; " $stem" in t || " $w" in t }
+        val f = cat.fact(c); val t = " " + Text.words("${c.name} ${f?.plot.orEmpty().ifEmpty { c.pick { it.plot } }} ${f?.about.orEmpty()} ${f?.director.orEmpty()} ${f?.cast.orEmpty()}").joinToString(" ") + " "
+        return words.all { w -> " ${stem(w)}" in t || " $w" in t }
+    }
+    private fun stem(w: String) = if (w.endsWith("ies")) w.dropLast(3) + "y" else w.removeSuffix("s").let { if (w.endsWith("es")) w.dropLast(2) else it }
+
+    /** films whose details aren't known yet, and that could be what [q] asks for: worth looking up first */
+    fun worthAsking(q: Wish, max: Int = 400): List<TitleCard> {
+        if (q.kind == Kind.SERIES) return emptyList()
+        val like = if (q.like.isEmpty()) null else cat.library.title(q.like)?.let { cat.genres(it, true) }; val story = q.about.isNotEmpty() || q.words.isNotEmpty()
+        return cat.library.movies.filter { c -> (cat.fact(c) == null || story && !cat.book.asked(c)) && !c.item.tidy.cam && (q.min == 0.0 || c.rating >= q.min) && (q.lang.isEmpty() || speaks(c, q.lang)) &&
+            cat.year(c).let { y -> y == 0 || (q.from == 0 || y >= q.from) && (q.to == 0 || y <= q.to) } }
+            .sortedByDescending { c -> val g = cat.genres(c, true); (if (g.isNotEmpty() && (q.genres.any { it in g } || like != null && g.any { it in like })) 10.0 else 0.0) + c.rating }.take(max)
     }
 
     /** the same genres first, then the same director and actors, the same film series, about the same years, and well rated */
@@ -218,7 +228,7 @@ class Ask(private val cat: Catalog, private val seen: (TitleCard) -> Boolean, pr
         private val LANGUAGES: List<Triple<Regex, String, String>> = listOf(Triple("swedish|sweden", "sv", "Swedish"), Triple("english|british|american", "en", "English"), Triple("nordic|scandinavian", "nordic", "Nordic"), Triple("danish|denmark", "DA DK", "Danish"), Triple("norwegian|norway", "NO", "Norwegian"),
             Triple("finnish|finland", "FI", "Finnish"), Triple("french|france", "FR", "French"), Triple("german|germany", "DE", "German"), Triple("spanish|spain", "ES", "Spanish"), Triple("italian|italy", "IT", "Italian"), Triple("korean|korea", "KO KR", "Korean"),
             Triple("japanese|japan", "JA JP", "Japanese"), Triple("indian|hindi|bollywood", "HI IN", "Indian"), Triple("turkish|turkey", "TR", "Turkish")).map { (r, c, n) -> Triple(Regex("\\b($r)\\b"), c, n) }
-        private val STOP = ("a an the i me my we us our you your some any something anything one ones to of in on at for from with and or but about that this these those is are be want wanna would like watch see show find give get got have has had please can could should tonight today now really very bit little kind sort type stuff thing things what which " +
+        private val STOP = ("too quite a an the i me my we us our you your some any something anything one ones to of in on at for from with and or but about that this these those is are be want wanna would like watch see show find give get got have has had please can could should tonight today now really very bit little kind sort type stuff thing things what which " +
             "good great nice cool best fun mood feel feeling feels let lets let's maybe perhaps also just only more less make it its it's im i'm i'd id there here new old who where when how film films movie movies series shows tv watching recommend recommendation suggest suggestion them they he she yes no not " +
             "by starring featuring directed director actor actress involving based set during minutes minute hours hour around between till until than").split(' ').toSet()
     }

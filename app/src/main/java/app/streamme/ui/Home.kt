@@ -88,9 +88,10 @@ fun Home(app: AppModel, top: Dp, onScroll: (Boolean) -> Unit) {
     val channels = remember(lib, mine) { (mine.list.filter { it.startsWith("live:") } + mine.history.values.filter { it.kind == "live" }.map { it.key }).mapNotNull { lib.channel(it) }.filter { !it.item.isHeading }.distinct().take(24) }
     val myList = remember(lib, mine) { mine.list.filter { !it.startsWith("live:") }.mapNotNull { lib.title(it) }.distinct().take(30) }
     val fresh = remember(lib) { (lib.newestMovies.take(30) + lib.newestSeries.take(30)).sortedByDescending { it.item.added }.take(36) }
-    val best by produceState(emptyList<TitleCard>(), lib) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { (lib.movies.asSequence() + lib.series.asSequence()).filter { it.rating in 7.0..9.9 && it.versions.any { v -> v.logo.isNotEmpty() } }.sortedByDescending { it.item.added }.take(400).sortedByDescending { it.rating }.take(30).toList() } }
+    val best by produceState(emptyList<TitleCard>(), lib) { if (value.isEmpty()) delay(if (app.tv) 700 else 200); value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { (lib.movies.asSequence() + lib.series.asSequence()).filter { it.rating in 7.0..9.9 && it.versions.any { v -> v.logo.isNotEmpty() } }.sortedByDescending { it.item.added }.take(400).sortedByDescending { it.rating }.take(30).toList() } }
     // worked out in the background: they look through the whole library
-    val found by produceState<Found?>(null, app.catalog, mine.history.keys.firstOrNull { !it.startsWith("live:") }, app.learner.learned / 8) { val cat = app.catalog; if (cat != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { find(cat, mine) } }
+    val found by produceState<Found?>(null, app.catalog, mine.history.keys.firstOrNull { !it.startsWith("live:") }, app.learner.learned / 8) { val cat = app.catalog; if (value == null) delay(if (app.tv) 1200 else 400)   // what you see first comes first
+        if (cat != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { find(cat, mine) } }
     val cats = remember(lib) { val m = lib.categories[Kind.MOVIE].orEmpty().map { Kind.MOVIE to it }; val s = lib.categories[Kind.SERIES].orEmpty().map { Kind.SERIES to it }
         buildList { var i = 0; var j = 0; while (size < 18 && (i < m.size || j < s.size)) { repeat(2) { if (i < m.size) add(m[i++]) }; if (j < s.size) add(s[j++]) } } }
     var behind by remember { mutableStateOf<TitleCard?>(null) }; val follow = app.has("focusBg")

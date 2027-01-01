@@ -90,18 +90,20 @@ class Library private constructor(
             val everyChannel = channelCards(live.filter(::shown), rules)
             val channels = everyChannel.distinctBy { it.key }
 
-            val titleCards = HashMap<String, TitleCard>()
-            val titlesIn = HashMap<String, LinkedHashSet<TitleCard>>()
-            fun titles(all: List<Title>): List<TitleCard> {
+            class Titles(val shown: List<TitleCard>, val cards: HashMap<String, TitleCard>, val lists: HashMap<String, ArrayList<TitleCard>>)
+            fun titles(all: List<Title>): Titles {
+                val titleCards = HashMap<String, TitleCard>(all.size * 2); val titlesIn = HashMap<String, ArrayList<TitleCard>>()
                 val list = all.filter { shown(it) && !(rules.hideAdult && it.adult) }
-                val cards = titleCards(list.distinctBy { it.key }, rules, items)
-                for (card in cards) for (v in card.versions) titleCards[v.key] = card
+                val cards = titleCards(list.distinctBy { it.key }, rules, items, titleCards)
                 // a category shows a title once, in the provider's order, whichever of its versions is there
-                for (t in list) titleCards[t.key]?.let { titlesIn.getOrPut(t.kind.id + ":" + t.cat) { LinkedHashSet() }.add(it) }
+                for (t in list) titleCards[t.key]?.let { titlesIn.getOrPut(t.kind.id + ":" + t.cat) { ArrayList() }.let { l -> if (l.lastOrNull() !== it) l.add(it) } }
+                for (l in titlesIn.values) { val seen = HashSet<TitleCard>(); l.retainAll { seen.add(it) }; l.trimToSize() }
                 // music videos stay in their own category; the backup provider only adds versions, never titles
-                return cards.filter { c -> !c.item.tidy.musicVideo && c.versions.any { it.source == 1 } }
+                return Titles(cards.filter { c -> !c.item.tidy.musicVideo && c.versions.any { it.source == 1 } }, titleCards, titlesIn)
             }
-            val movies = titles(raw.movies); val series = titles(raw.series)
+            val m = titles(raw.movies); val s = titles(raw.series)
+            val movies = m.shown; val series = s.shown
+            val titleCards = m.cards.also { it.putAll(s.cards) }; val titlesIn = m.lists.also { it.putAll(s.lists) }
 
             val channelByKey = HashMap<String, ChannelCard>(); val channelsIn = HashMap<String, MutableList<ChannelCard>>()
             for (card in everyChannel) { for (v in card.versions) channelByKey.getOrPut(v.key) { card }; channelsIn.getOrPut(card.item.cat) { ArrayList() }.add(card) }
@@ -113,7 +115,7 @@ class Library private constructor(
                 val ids = known.mapTo(HashSet()) { it.id }
                 known.filter { it.id in have } + have.filter { it !in ids }.map { Category(it, if (it.isEmpty() || it == "null") "Other" else it) }
             }
-            return Library(raw, categories, channels, movies, series, items, titleCards, channelByKey, channelsIn, titlesIn.mapValues { it.value.toList() }, families)
+            return Library(raw, categories, channels, movies, series, items, titleCards, channelByKey, channelsIn, titlesIn, families)
         }
 
         private fun String.removePrefixOrNull(p: String): String? = if (startsWith(p)) substring(p.length) else null
@@ -138,7 +140,15 @@ class Library private constructor(
                 (if (v.rating > 0) 0.3 else 0.0) + v.added / 1e11
         }
 
-        private class Seen(val group: String, val year: String)
+        /** the versions of one title; most have just one, so a list is only made for more */
+        private class Group(first: Title? = null) {
+            private var one: Title? = first; private var more: ArrayList<Title>? = null
+            fun add(t: Title) { val m = more; if (m != null) m.add(t) else if (one == null) one = t else { more = ArrayList<Title>(3).also { it.add(one!!); it.add(t) }; one = null } }
+            fun remove(t: Title) { if (one === t) one = null else more?.remove(t) }
+            operator fun contains(t: Title) = one === t || more?.contains(t) == true
+            val all: List<Title> get() = more ?: one?.let { listOf(it) } ?: emptyList()
+        }
+        private class Seen(val group: Group, val year: String) { var next: Seen? = null }
         private val NUMBERED = Regex("\\s[0-9]{1,2}\\s*:")
         private fun near(a: String, b: String): Boolean { val x = a.toIntOrNull(); val y = b.toIntOrNull(); return x == null || y == null || Math.abs(x - y) <= 1 }
 
@@ -146,49 +156,54 @@ class Library private constructor(
          * Versions are joined by the TMDB number when the provider has one, otherwise by title and year. A missing year
          * joins, and a year apart is fine; the numbering ("Alien 6: Covenant") is ignored when the years match.
          */
-        private fun titleCards(list: List<Title>, rules: Rules, items: Map<String, Item>): List<TitleCard> {
-            if (!rules.mergeTitles) return list.filter { it.source == 1 }.map { TitleCard(it, it.name, it.year, listOf(it)) }
-            val groups = LinkedHashMap<String, MutableList<Title>>()
-            fun add(key: String, t: Title) { groups.getOrPut(key) { ArrayList(2) }.add(t) }
-            val loose = ArrayList<Title>(); val alone = ArrayList<Title>(); val byNumber = LinkedHashMap<String, MutableList<Title>>()
+        private fun titleCards(list: List<Title>, rules: Rules, items: Map<String, Item>, cards: HashMap<String, TitleCard>): List<TitleCard> {
+            fun put(c: TitleCard) { for (v in c.versions) cards[v.key] = c }
+            if (!rules.mergeTitles) return list.filter { it.source == 1 }.map { t -> TitleCard(t, t.name, t.year, listOf(t)).also(::put) }
+            val (groups, alone) = groups(list, rules, items)
+            for (g in groups) g.all.let { if (it.isNotEmpty()) put(card(it, rules)) }
+            for (t in alone) put(TitleCard(t, t.name, t.year, listOf(t)))
+            return list.mapNotNull { t -> cards[t.key]?.takeIf { it.item === t } }
+        }
+
+        /** (names are kept as numbers here: with 100,000 titles the names themselves are too much for a small TV box) */
+        private fun groups(list: List<Title>, rules: Rules, items: Map<String, Item>): Pair<List<Group>, List<Title>> {
+            val loose = ArrayList<Title>(); val alone = ArrayList<Title>(); val groups = ArrayList<Group>()
+            val byNumber = Numbered<Group>(1000)
             for (t in list) when {
                 t.key in rules.split -> alone.add(t)
-                t.tmdb.isNotEmpty() -> byNumber.getOrPut(t.tmdb) { ArrayList(2) }.add(t)
+                t.tmdb.isNotEmpty() -> Text.number(t.tmdb).let { n -> byNumber[n]?.add(t) ?: Group(t).let { byNumber[n] = it; groups.add(it) } }
                 else -> loose.add(t)
             }
-            for ((n, l) in byNumber) {   // a year far off means a mistake in the provider's data: leave that one out
+            for (g in groups) {   // a year far off means a mistake in the provider's data: leave that one out
+                val l = g.all; if (l.size < 2) continue
                 val years = l.mapNotNull { it.year.toIntOrNull()?.takeIf { y -> y != 0 } }.sorted()
-                val mid = years.getOrNull(years.size / 2)
-                for (t in l) { val y = t.year.toIntOrNull(); if (mid != null && y != null && Math.abs(y - mid) > 1) loose.add(t) else add("t$n", t) }
+                val mid = years.getOrNull(years.size / 2) ?: continue
+                for (t in l.filter { t -> t.year.toIntOrNull().let { it != null && Math.abs(it - mid) > 1 } }) { g.remove(t); loose.add(t) }
             }
-            val index = HashMap<String, MutableList<Seen>>()
-            for ((key, l) in groups) for (t in l) index.getOrPut(Text.titleKey(t.name)) { ArrayList(2) }.add(Seen(key, t.year))
+            val index = Numbered<Seen>(list.size)
+            fun seen(k: Long, s: Seen) { var at = index[k]; if (at == null) { index[k] = s; return }; while (at!!.next != null) at = at.next; at.next = s }
+            for (g in groups) for (t in g.all) seen(Text.number(Text.plainKey(t.name)), Seen(g, t.year))
             for (t in loose) {
-                val tk = Text.titleKey(t.name); if (tk.isEmpty()) { alone.add(t); continue }
-                val numberless = if (t.year.isEmpty()) "" else "~" + Text.franchiseFree(t.name) + "|" + t.year
-                val fit = index[tk]?.firstOrNull { it.year.isEmpty() || t.year.isEmpty() || near(it.year, t.year) }
-                    ?: if (numberless.isEmpty()) null else index[numberless]?.firstOrNull()
-                val key = fit?.group ?: ("n$tk|" + t.year.ifEmpty { "?" })
-                add(key, t)
-                if (fit == null) index.getOrPut(tk) { ArrayList(2) }.add(Seen(key, t.year))
-                if (numberless.isNotEmpty() && numberless !in index) index[numberless] = arrayListOf(Seen(key, t.year))
+                val tk = Text.plainKey(t.name); if (tk.isEmpty()) { alone.add(t); continue }
+                val k = Text.number(tk); val numberless = if (t.year.isEmpty()) 0L else Text.number(t.year, Text.number(Text.franchiseFreeKey(tk), 7L) * 31)
+                var fit = index[k]; while (fit != null && !(fit.year.isEmpty() || t.year.isEmpty() || near(fit.year, t.year))) fit = fit.next
+                if (fit == null && numberless != 0L) fit = index[numberless]
+                val g = fit?.group?.also { it.add(t) } ?: Group(t).also { groups.add(it); seen(k, Seen(it, t.year)) }
+                if (numberless != 0L && index[numberless] == null) index[numberless] = Seen(g, t.year)
             }
             // your own corrections: "Same movie as…"
-            if (rules.join.isNotEmpty()) for ((from, to) in rules.join) {
+            for ((from, to) in rules.join) {
                 val a = items[from] as? Title ?: continue; val b = items[to] as? Title ?: continue
-                val home = groups.values.firstOrNull { b in it } ?: continue
-                if (groups.values.none { a in it } && a !in alone) continue
-                groups.values.forEach { it.remove(a) }; alone.remove(a)
+                val home = groups.firstOrNull { b in it } ?: continue
+                if (groups.none { a in it } && a !in alone) continue
+                groups.forEach { it.remove(a) }; alone.remove(a)
                 home.add(a)
             }
-            val cardOf = HashMap<Title, TitleCard>(list.size * 2)
-            for (g in groups.values) if (g.isNotEmpty()) { val c = card(g, rules); cardOf[c.item] = c }
-            for (t in alone) cardOf[t] = TitleCard(t, t.name, t.year, listOf(t))
-            return list.mapNotNull { cardOf[it] }
+            return groups to alone
         }
 
         private fun card(g: List<Title>, rules: Rules): TitleCard {
-            if (g.size == 1) return g[0].let { TitleCard(it, it.name, it.year, g) }
+            if (g.size == 1) return g[0].let { TitleCard(it, it.name, it.year, listOf(it)) }
             val sorted = g.map { it to score(it, rules) }.sortedByDescending { it.second }.map { it.first }
             // the name most versions agree on (one with a year wins a tie, then the shortest), and the year
             val count = sorted.groupingBy { Text.titleKey(it.name) }.eachCount()

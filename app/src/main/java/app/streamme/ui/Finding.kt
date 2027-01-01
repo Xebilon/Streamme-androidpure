@@ -58,10 +58,10 @@ fun SortAndFilter(kind: Kind, close: () -> Unit) {
             for ((n, a, b) in listOf(Triple("Last 2 years", now - 1, 0), Triple("2020s", 2020, 2029), Triple("2010s", 2010, 2019), Triple("2000s", 2000, 2009), Triple("1990s", 1990, 1999), Triple("1980s", 1980, 1989), Triple("Before 1980", 0, 1979))) { val on = f.from == a && f.to == b; Choice(n, on) { s.filter = if (on) f.copy(from = 0, to = 0) else f.copy(from = a, to = b) } }
             Choice("From ${if (f.from > 0) f.from else "any year"}", f.from > 0) { years = "from" }; Choice("To ${if (f.to > 0) f.to else "any year"}", f.to > 0) { years = "to" }
         }
-        if (movie && more && app.library?.raw?.fromPlaylist != true) Group("Length") { for ((id, n) in listOf("short" to "Under 90 min", "mid" to "90 min – 2 h", "long" to "Over 2 h")) Choice(n, f.length == id) { s.filter = f.copy(length = if (f.length == id) "" else id) } }
+        if (movie && more) Group("Length") { for ((id, n) in listOf("short" to "Under 90 min", "mid" to "90 min – 2 h", "long" to "Over 2 h")) Choice(n, f.length == id) { s.filter = f.copy(length = if (f.length == id) "" else id) } }
         if (more || !movie) { Heading("With"); Field(f.person, { s.filter = s.filter.copy(person = it) }, "An actor or a director", action = ImeAction.Search) }
-        if (movie && f.needsDetails) { val all = app.library!!.movies; val known = remember(cat, app.learner.learned) { all.count { cat.fact(it) != null } }
-            if (known < all.size) Muted("Details known for %,d of %,d films so far. StreamMe looks up more in the background; until then a film without them is left out.".format(known, all.size), Modifier.padding(top = 10.dp), 12.5.sp) }
+        if (movie && f.needsDetails) { val all = app.library!!.movies.size; val known = app.learner.known
+            if (known < all) Muted((if (app.learner.getting) "Getting the film list… " else "") + "Details known for %,d of %,d films so far. StreamMe looks up more in the background; until then a film without them is left out.".format(known, all), Modifier.padding(top = 10.dp), 12.5.sp) }
         Group("Language") { for ((id, n) in listOf("sv" to "Swedish", "sv-dub" to "Swedish speech", "sv-sub" to "Swedish subtitles", "nordic" to "Nordic", "en" to "English")) Choice(n, f.language == id) { s.filter = f.copy(language = if (f.language == id) "" else id) } }
         Group("Quality and rating") { Choice("4K", f.fourK) { s.filter = f.copy(fourK = !f.fourK) }; for (r in 6..8) Choice("★ $r+", f.rating == r) { s.filter = f.copy(rating = if (f.rating == r) 0 else r) } }
         if (services.isNotEmpty()) Group("Service") { for (x in services) Choice(x, f.service == x) { s.filter = f.copy(service = if (f.service == x) "" else x) } }
@@ -94,7 +94,11 @@ fun AskWindow(close: () -> Unit) = Window(close) {
             val ask = Ask(cat, { app.watched(it) }); val h = withContext(Dispatchers.Default) { ask.hear(t, Talk.wish) }
             // "like Alien": its own genres, director and cast first, when they haven't been looked up yet
             app.library?.title(h.wish.like)?.let { if (cat.fact(it) == null) kotlinx.coroutines.withTimeoutOrNull(7000) { extra(app, it) } }
+            // the first time: the film list is still coming, and a moment's wait gives a far better answer
+            if (app.learner.getting || !app.learner.ready) kotlinx.coroutines.withTimeoutOrNull(25_000) { while (app.learner.getting || !app.learner.ready) delay(200) }
             val a = withContext(Dispatchers.Default) { ask.answer(h) }
+            // what could fit but isn't known yet is looked up first
+            val more = withContext(Dispatchers.Default) { a.wish?.let { ask.worthAsking(it) } }; if (!more.isNullOrEmpty()) app.learner.hurry(more)
             if (a.wish != null) Talk.wish = a.wish; Talk.log.add(Said(false, a.text, a.titles)); while (Talk.log.size > 30) Talk.log.removeAt(0)
         } finally { Talk.busy = false } }
     }
@@ -105,7 +109,7 @@ fun AskWindow(close: () -> Unit) = Window(close) {
             item { Said(false, "What are you in the mood for? Say it in your own words: a mood or genre, “like” a title, an actor or director, years, a language, what it’s about. Then narrow it down: “only series”, “newer”, “something else”.").let { Bubble(it) } }
             items(Talk.log.toList()) { x -> Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), if (x.mine) Alignment.End else Alignment.Start) { Bubble(x)
                 if (x.titles.isNotEmpty()) LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(4.dp)) { items(x.titles, { it.key }) { Poster(it, Modifier.width(if (phone) 112.dp else 126.dp)) } } } }
-            if (Talk.busy) item { Spinner(Modifier.padding(6.dp)) }
+            if (Talk.busy) item { Row(verticalAlignment = Alignment.CenterVertically) { Spinner(Modifier.padding(6.dp)); if (app.learner.getting) Muted("Getting the film list. This is only needed once in a while.") } }
         }
         val ideas = remember(Talk.wish, cat) { Ask(cat, { false }).ideas(Talk.wish, last) }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) { ideas.forEachIndexed { i, x -> Choice(x, false, if (i == 0) Modifier.startHere() else Modifier) { say(x) } } }

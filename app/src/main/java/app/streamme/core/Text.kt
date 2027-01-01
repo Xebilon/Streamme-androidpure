@@ -76,12 +76,16 @@ object Text {
     fun titleKey(t: String): String {
         keys[t]?.let { return it }
         if (keys.size > 100_000) keys.clear()
-        return spaced(norm(t)).trim().also { keys[t] = it }
+        return plainKey(t).also { keys[t] = it }
     }
+    /** the same, without remembering it */
+    fun plainKey(t: String): String = spaced(norm(t)).trim()
+    /** once the library is put together they have done their work, and they take a good deal of memory */
+    fun forgetKeys() = keys.clear()
 
     /** "alien 6 covenant" -> "alien covenant" */
-    fun franchiseFree(t: String): String {
-        val k = titleKey(t)
+    fun franchiseFree(t: String): String = franchiseFreeKey(titleKey(t))
+    fun franchiseFreeKey(k: String): String {
         // only when a later word is a number: "6", "vi"
         if (k.indexOf(' ').let { it < 0 || k.split(' ').drop(1).none { w -> w.length <= 4 && (w.all { c -> c in '0'..'9' } || w.all { c -> c == 'i' || c == 'v' || c == 'x' }) } }) return k
         return squeeze(FRANCHISE.replace(k, "$1"))
@@ -90,6 +94,8 @@ object Text {
     /** The hash the older app used for playlist series and the PIN: kept, so its backups still fit. */
     fun hash(s: String): Long { var h = 0; for (c in s) h = h * 31 + c.code; return h.toLong() and 0xffffffffL }
     fun hash36(s: String): String = hash(s).toString(36)
+    /** a name as one number, so a big library can be put together without keeping the names a second time */
+    fun number(s: String, from: Long = -0x340d631b7bdddcdbL): Long { var h = from; for (c in s) h = (h xor c.code.toLong()) * 0x100000001b3L; return h }
     /** a longer one, for telling many addresses apart */
     fun hash64(s: String): String { var h = -0x340d631b7bdddcdbL; for (c in s) h = (h xor c.code.toLong()) * 0x100000001b3L; return h.toULong().toString(36) }
 

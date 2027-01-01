@@ -6,12 +6,12 @@ object Search {
         val size: Int get() = movies.size + series.size + channels.size
     }
 
-    /** [people]: the directors and actors in a film's own details, once they're known */
-    fun run(lib: Library, query: String, people: (TitleCard) -> List<String> = { emptyList() }): Results {
+    /** [details]: a film's own, with its director and actors, once they're known */
+    fun run(lib: Library, query: String, details: (TitleCard) -> Fact? = { null }): Results {
         val terms = Text.norm(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (terms.isEmpty()) return Results(emptyList(), emptyList(), emptyList(), false)
         val whole = terms.joinToString(" ")
-        val m = exact(lib.movies, terms, { it.item.search }, { it.name }).let { l -> if (whole.length < 4) l else { val got = l.toHashSet(); l + lib.movies.filter { c -> people(c).any { n -> whole in n } && c !in got } } }; val s = exact(lib.series, terms, { it.item.search }, { it.name })
+        val m = exact(lib.movies, terms, { it.item.search }, { it.name }).let { l -> if (whole.length < 4) l else { val got = l.toHashSet(); val who = Fact.Finder(whole); l + lib.movies.filter { c -> details(c)?.let { who.inNames(it) } == true && c !in got } } }; val s = exact(lib.series, terms, { it.item.search }, { it.name })
         val c = exact(lib.channels.filter { !it.item.isHeading }, terms, { it.search }, { it.item.name })
         if (m.size + s.size + c.size >= 6 || terms.none { it.length >= 4 }) return Results(m, s, c, false)
         val m2 = close(lib.movies, m, terms, { it.item.search }, { it.name }); val s2 = close(lib.series, s, terms, { it.item.search }, { it.name })

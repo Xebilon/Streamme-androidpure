@@ -170,6 +170,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
             "xmltv" -> { ownGuides.apply(); if (on && ownGuides.urls.isEmpty()) open(Overlay.OwnGuideSetup) }
             "prov2" -> { guide = newGuide(); if (on && secondAccount() == null) open(Overlay.SecondProvider) else refresh(true) }
             "genreFilter", "ask" -> if (on) learner.start()
+            "nightLookup" -> if (!on) Night.forget(ctx)
             "reminders", "guide" -> for (r in reminders()) if (has("reminders")) remind(r) else Reminders.cancel(ctx, r.str("id"))
         }
         if (id == "subSearch" && on && subtitleSites().isEmpty()) open(Overlay.SubtitleSites)
@@ -262,7 +263,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         if (a.user.isEmpty() || a.pass.isEmpty()) { signInError = "Fill in your username and password."; return }
         store["terms"] = 2L
         store["login"] = if (remember) mapOf("server" to a.server, "user" to a.user, "pass" to a.pass, "remember" to true) else mapOf("server" to a.server, "user" to a.user, "remember" to false)
-        use(a, false); if (!remember) Episodes.forget(ctx); load()
+        use(a, false); if (!remember) { Episodes.forget(ctx); Night.forget(ctx) }; load()
     }
 
     private fun load() {
@@ -270,9 +271,10 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         loading?.cancel()
         loading = scope.launch {
             try {
-                val r = loader().load(api, second?.let { Api(http, it) })
+                val b = second?.let { Api(http, it) }; val careful = littleMemory()
+                val r = if (careful) withContext(Dispatchers.IO) { loader().loadCarefully(api, b, libraryFile()) } else loader().load(api, b)
                 info = r.info; saveInfo(); if (r.missing.isEmpty()) tries.worked(); nowMissing(r.missing)
-                withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
+                if (!careful || r.library.fromPlaylist) withContext(Dispatchers.IO) { Cache.save(libraryFile(), r.library) }
                 ready(r.library)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { signInError = Loader.explain(e); stage = Stage.SIGN_IN }
         }
@@ -312,7 +314,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     fun signOut() {
         loading?.cancel(); refreshing?.cancel(); refreshing = null; updating = false; newOneWaits = false
         // nothing that can reach the provider stays on the device
-        Episodes.forget(ctx); Recorder.signedOut(ctx); Downloads.signedOut(ctx); Reminders.clear(ctx)
+        Episodes.forget(ctx); Night.forget(ctx); Recorder.signedOut(ctx); Downloads.signedOut(ctx); Reminders.clear(ctx)
         (store["prov2:${account.id}"] as? Map<*, *>)?.let { store["prov2:${account.id}"] = it - "pass" }
         store["login"] = mapOf("server" to if (fromFile) "" else account.server, "user" to if (fromFile) "" else account.user, "remember" to false)
         val f = libraryFile(); learner.close(); later { f.delete() }
@@ -360,9 +362,11 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
     private fun waitsForLists(old: RawLibrary) = missing.isEmpty() && !old.fromPlaylist && (old.channels.isEmpty() || old.movies.isEmpty()) && !watching && overlays.isEmpty()
     private fun nowMissing(m: Set<Kind>) { missing = m; store["missing:${account.id}"] = if (m.isEmpty()) null else m.map { it.id } }
     /** can the old and the new library be in memory together for a moment? A cheap TV box can't with a very big one. */
+    private fun totalMemory() = android.app.ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
+    private fun littleMemory() = totalMemory() < 1_700_000_000L || Runtime.getRuntime().maxMemory() < 300_000_000L
     private fun roomForTwo(size: Int): Boolean {
-        val max = Runtime.getRuntime().maxMemory(); val total = android.app.ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
-        return size * 2400L < if (total > 1_700_000_000L) max * 6 / 10 else max * 3 / 10
+        val max = Runtime.getRuntime().maxMemory()
+        return size * 2400L < if (totalMemory() > 1_700_000_000L) max * 6 / 10 else max * 3 / 10
     }
     /** lets go of the old library first, then opens the new one */
     private fun openAgain() {
@@ -388,7 +392,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         library = withContext(Dispatchers.Default) {
             countries = Countries.ofCategories(raw)
             val out = if (chosen == null) emptySet() else countries.filterValues { if (it == Countries.OTHER) !chosen.second else it !in chosen.first }.keys
-            Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver)).also { it.newestMovies; it.newestSeries; it.hasDates }   // sorted here, not while Home is drawn
+            Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver)).also { it.newestMovies; it.newestSeries; it.hasDates; Text.forgetKeys() }   // sorted here, not while Home is drawn
         }.also { catalog = Catalog(it, learner.book) }
     }
     private var building: Job? = null
@@ -730,7 +734,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         var t = Diag.report(ctx, listOf("Screen: ${if (tv) "TV" else "phone or tablet"} · text size ${pref("uiScale", "m")}") + if (l == null) emptyList() else listOf(
             "Account: ${i?.status ?: "?"} · streams ${i?.activeConnections ?: "?"} of ${i?.maxConnections ?: "?"} · ${if (fromFile) "playlist file" else if (l.raw.fromPlaylist) "playlist" else "account"}${if (secureAddress.isNotEmpty()) " · secure" else ""}${if (second != null) " · second provider" else ""} · backup addresses ${settings["backups"].asList().size} · clock offset ${(i?.clockSkew ?: 0) / 1000} s",
             "Library: %,d channels, %,d movies, %,d series · shown %,d/%,d/%,d · updated ${(System.currentTimeMillis() - l.raw.savedAt) / 60_000} min ago".format(l.raw.channels.size, l.raw.movies.size, l.raw.series.size, l.channels.size, l.movies.size, l.series.size),
-            "Film details known: ${learner.book.size} · own guide ${if (ownGuides.on) "on, ${ownGuides.data?.map?.size ?: 0} channels" else "off"} · profiles ${profiles().size}${if (profile.kids) " (kids now)" else ""} · PIN ${if (saved.hasPin) "set" else "off"}",
+            "Film details known: ${learner.known} of ${library?.movies?.size ?: 0}, list ${if (learner.listFrom > 0) java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(learner.listFrom)) else "none"} · own guide ${if (ownGuides.on) "on, ${ownGuides.data?.map?.size ?: 0} channels" else "off"} · profiles ${profiles().size}${if (profile.kids) " (kids now)" else ""} · PIN ${if (saved.hasPin) "set" else "off"}",
             "Settings: live ${settings.str("liveFmt").ifEmpty { "auto" }} · versions ${p.str("verAsk").ifEmpty { "ask" }}/${p.str("verLang").ifEmpty { "any" }}/${p.str("verQuality").ifEmpty { "4k" }} · picture ${p.str("picMode").ifEmpty { "fit" }}")
             + "Features off: ${Features.all(tv).filter { !has(it.id) }.joinToString(", ") { it.id }.ifEmpty { "none" }}")
         if (::account.isInitialized) for (x in listOf(account.user, account.pass, secondAccount()?.user.orEmpty(), secondAccount()?.pass.orEmpty())) if (x.length > 2) t = t.replace(x, "***")
