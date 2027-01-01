@@ -4,6 +4,14 @@ Every release is published under [Releases](https://github.com/Xebilon/Streamme-
 
 A new main version is 2.0, 3.0…; smaller changes are 1.1, 1.2…; fixes get a letter, like 1.0a. Each release also has a build number.
 
+## 1.2a · 1 Jan 2027 · build 5
+
+StreamMe **1.2a** fixes the TV guide.
+
+### Fixed
+- **"No guide info" on channels that do have a guide.** When your provider sent nothing, or only old programmes, for what's on now, the guide on a phone held upright, the channel list and the player's channel list stayed empty, while the guide on its side did show programmes. They now show the same.
+- **Your own guide (XMLTV)** now also steps in when all your provider has is old programmes, and shows as soon as it's loaded.
+
 ## 1.2 · 1 Jan 2027 · build 4
 
 **Ask StreamMe** in version **1.2** knows most of your films within a minute or two, instead of reading them one by one for weeks.
