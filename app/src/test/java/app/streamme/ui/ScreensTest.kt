@@ -120,7 +120,11 @@ abstract class Screens {
         fun over(name: String, o: Overlay) { app.open(o); settle(2000, 15); val d = ShadowDialog.getLatestDialog(); draw("$device-$name", d.window!!.decorView, page); app.close(o); settle(400) }
 
         assertEquals(Stage.SIGN_IN, app.stage); shot("00-first"); app.store["terms"] = 2L; activity.setContent { StreamMe(app) }; shot("01-signin")
+        // a backup picked at the sign-in fills in the server and user name, waits for the password, and is then put back
+        val file = File(dir, "b.json").apply { writeText("""{"app":"StreamMe","v":1,"date":"2026-12-30T10:00:00Z","server":"http://tv.example:8080","user":"demo","data":{"prefs":{"subSize":"l"},"profiles:{acct}":[]}}""") }; var user = ""
+        app.pickBackup(android.net.Uri.fromFile(file)) { user = it.user }; until("the backup") { app.waiting != null }; assertEquals("demo", user); assertEquals("2026-12-30", app.waiting!!.about.date); shot("01-signin-backup"); assertEquals("", app.pref("subSize"))
         app.signIn("http://tv.example:8080", "demo", "demo", true); until("the library") { app.stage == Stage.READY }
+        assertTrue(app.waiting == null); assertEquals("l", app.pref("subSize"))
         assertEquals(180, app.library!!.movies.size)
         settle(800, 10); assertTrue("the tour opens for someone new", app.overlays.singleOrNull() is Overlay.Tour); draw("$device-18-tour", ShadowDialog.getLatestDialog().window!!.decorView, page); app.overlays.clear(); settle(400)
         app.saved.toggle("live:2"); app.saved.toggle("movie:5"); app.saved.toggle("series:3")

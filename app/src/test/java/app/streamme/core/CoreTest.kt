@@ -174,6 +174,9 @@ class CoreTest {
         val s = saved(); s.toggle("movie:1"); s.store["prefs"] = mapOf("subSize" to "l"); s.store["login"] = mapOf("pass" to "secret")
         val text = s.backup(account, "2026"); assertFalse("secret" in text); assertFalse(account.pass in text)
         val other = saved(); assertEquals(2, other.restore(text)); assertEquals(listOf("movie:1"), other.list()); assertEquals("l", other.store["prefs"].asMap().str("subSize"))
+        Saved.about(text)!!.let { assertEquals(account.server, it.server); assertEquals(account.user, it.user); assertEquals("2026", it.date) }; assertNull(Saved.about("{}")); assertNull(Saved.about("nonsense"))
+        s.store["feat"] = mapOf("xmltv" to true); val third = saved(); third.restore(s.backup(account, "2026")); assertEquals(true, third.store["feat"].asMap()["xmltv"])
+        third.store["feat"] = mapOf("ask" to false); third.restore("""{"app":"StreamMe","v":1,"data":{"xmltvUrls:{acct}":["http://g/x.xml"]}}"""); assertEquals(mapOf("ask" to false, "xmltv" to true), third.store["feat"].asMap())   // an older backup
         assertNull(other.restore("{}")); assertNull(other.restore("nonsense"))
         // one made by the older app: ids are numbers, and it may hold things this app doesn't have
         assertEquals(1, other.restore("""{"app":"StreamMe","v":1,"data":{"hist:{acct}":[{"key":"movie:9","k":"movie","id":9,"pos":100,"dur":1000,"t":5}],"sync":{"url":"x"}}}"""))

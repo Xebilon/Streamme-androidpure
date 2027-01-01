@@ -214,6 +214,8 @@ class Catalog(val library: Library, val book: FactBook) {
         val s = p.surnames[w] ?: return null
         return if (s.second >= 3 && s.second >= s.third * .7) Person(s.first, w) else null
     }
+    /** how many titles someone is in; 0: nobody by that name */
+    fun titlesWith(name: String): Int = people().titles[name] ?: 0
     fun isDirector(name: String): Boolean { val who = Fact.Finder(name); var d = 0; var c = 0; for (x in all) { val f = fact(x)?.takeIf { who.inNames(it) } ?: continue; if (name in Text.norm(f.director)) d++ else if (name in Text.norm(f.cast)) c++ }; return d > c }
 
     /** "More with Tom Cruise": the director and cast, each with the other titles they're in */

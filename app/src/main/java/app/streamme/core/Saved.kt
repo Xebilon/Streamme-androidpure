@@ -194,10 +194,16 @@ class Saved(val store: Store, val accountId: String, private val now: () -> Long
         val ok = data.entries.associate { it.key.toString() to it.value }.filterKeys { it in GENERAL || ":{acct}" in it }
         val p2 = "prov2:{acct}"; val had = store[shared("prov2")].asMap(); val comes = ok[p2] as? Map<*, *>
         val same = comes != null && !comes.has("pass") && comes.str("server") == had.str("server") && comes.str("user") == had.str("user") && had.has("pass")
-        store.setAll((if (same) ok + (p2 to comes!! + ("pass" to had["pass"])) else ok).mapKeys { it.key.replace(":{acct}", ":$accountId") })
+        // a backup from before 1.3 doesn't say that your own guide was on
+        val more = if ("feat" !in ok && ok["xmltvUrls:{acct}"].asList().isNotEmpty()) mapOf("feat" to store["feat"].asMap() + ("xmltv" to true)) else emptyMap()
+        store.setAll(more + (if (same) ok + (p2 to comes!! + ("pass" to had["pass"])) else ok).mapKeys { it.key.replace(":{acct}", ":$accountId") })
         profile = store[shared("profile")] as? String ?: "main"
         return ok.size
     }
 
-    companion object { private val GENERAL = setOf("settings", "prefs", "verpref") }
+    companion object { private val GENERAL = setOf("settings", "prefs", "verpref", "feat", "theme")
+        /** whose backup it is, and from when; null when it isn't one */
+        fun about(text: String): About? { val b = Json.parseOrNull(text).asMap(); return if (b.str("app") != "StreamMe" || b["data"] !is Map<*, *>) null else About(b.str("server"), b.str("user"), b.str("date").take(10)) }
+    }
+    class About(val server: String, val user: String, val date: String)
 }

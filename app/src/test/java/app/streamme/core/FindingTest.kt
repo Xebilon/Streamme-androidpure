@@ -48,6 +48,25 @@ class FindingTest {
         val r = Search.run(lib, "sigourney") { book.of(it) }; assertEquals(3, r.movies.size); assertEquals(1, Search.run(lib, "aniston").series.size)
     }
 
+    /** names of several words, also when one of them is a genre, or somebody's surname */
+    @Test fun askKnowsNamesOfSeveralWords() {
+        var n = 0; fun f(name: String) = Title(Kind.MOVIE, "${++n}", name, "http://p/$n.jpg", "7", rating = 7.0, added = n.toLong())
+        val hp = listOf("Harry Potter and the Philosopher's Stone (2001)", "Harry Potter and the Goblet of Fire (2005)"); val sw = listOf("Star Wars: Episode IV - A New Hope (1977)", "Star Wars: The Last Jedi (2017)")
+        val l = Library.build(RawLibrary(false, 0, cats, emptyList(), (hp + sw + listOf("Platoon (1986)", "Orlando (1992)", "Yes (2004)", "Ginger & Rosa (2012)", "Dirty Harry (1971)", "The Lord of the Rings: The Two Towers (2002)", "Spider-Man: No Way Home (2021)", "Toy Story (1995)", "Forrest Gump (1994)", "Tom Hanks: A Life (2020)", "Cast Away (2000)", "Love Story (1970)", "Before Sunrise (1995)", "Captain America: Civil War (2016)", "Good Will Hunting (1997)", "Manhattan (1979)")).map(::f),
+            listOf(Title(Kind.SERIES, "90", "Star Wars: Andor", "http://p/a.jpg", "9", rating = 8.4, year = "2022"))))
+        val b = FactBook(); fun learn(name: String, genre: String, director: String, cast: String = "", plot: String = "") = b.learn(l.movies.first { it.name.startsWith(name) }, mapOf("genre" to genre, "director" to director, "cast" to cast, "plot" to plot))
+        for (x in listOf("Orlando", "Yes", "Ginger")) learn(x, "Drama", "Sally Potter"); learn("Platoon", "War", "Oliver Stone"); learn("Forrest", "Drama", "Robert Zemeckis", "Tom Hanks"); learn("Cast Away", "Drama", "Robert Zemeckis", "Tom Hanks"); learn("Star Wars: The", "Action, Sci-Fi", "Rian Johnson"); learn("Before", "Romance", "Richard Linklater"); learn("Manhattan", "Comedy", "Woody Allen", plot = "A writer in New York.")
+        val a = Ask(Catalog(l, b), { false }, 2026)
+        fun say(vararg t: String): List<String> { var w: Wish? = null; var r: Ask.Answer? = null; for (x in t) { r = a.answer(a.hear(x, w)); w = r.wish ?: w }; return r!!.titles.map { it.name } }
+        for (q in listOf("Harry Potter", "harry potter films", "the Harry Potter movies", "show me Harry Potter", "I want to watch harry potter", "films about Harry Potter")) assertEquals(q, 2, say(q).count { it.startsWith("Harry Potter") }.also { c -> assertEquals(q, c, say(q).size) })
+        assertEquals(3, say("Star Wars").size); assertTrue(say("star wars").all { it.startsWith("Star Wars") }); assertEquals(2, say("Star Wars movies").size); assertEquals(listOf("Star Wars: Andor"), say("star wars", "only series")); assertEquals(1, say("star wars from the 70s").size); assertEquals(3, say("something funny", "Star Wars").size)
+        for (q in listOf("lord of the rings", "spider man", "spider-man films", "toy story", "good will hunting", "show me lord of the rings")) assertEquals(q, 1, say(q).size)
+        // these are still what they were
+        assertEquals(setOf("Forrest Gump", "Cast Away"), say("with Tom Hanks").toSet()); assertEquals(3, say("films by Potter").size); assertEquals(3, say("Potter films").size); assertEquals(listOf("Platoon"), say("war films")); assertEquals(listOf("Platoon"), say("star wars", "a good war film instead of that"))
+        assertEquals(listOf("Before Sunrise"), say("a love story")); assertEquals(listOf("Manhattan"), say("films set in New York")); assertTrue(a.hear("a good film under two hours", null).wish.let { it.people.isEmpty() && it.name.isEmpty() && it.length == "max2" })
+        assertTrue(a.answer(a.hear("star wars", null)).text, a.answer(a.hear("star wars", null)).text == "Here are 3 titles for “Star Wars”.")
+    }
+
     @Test fun askUnderstands() {
         assertEquals(setOf("Notting Hill", "Friends", "Sällskapsresan"), say("something funny").names().toSet())
         assertEquals(listOf("Notting Hill"), say("a funny film from the 90s").names()); assertTrue(say("a funny film from the 90s").text.contains("comedy film from the 1990s"))
