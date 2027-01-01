@@ -2,6 +2,9 @@ from lib import *
 E = os.environ; P = E.get('PART')
 import importlib, threading
 from slow import limit
+def kills(what):
+    l = [y for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search(r'lowmemorykiller.*(Killing|limit|Free)|lmkd.*Kill|OutOfMemoryError|am_proc_died', y) and ('streamme' in y or 'limit' in y or 'Free' in y or 'OutOf' in y)]
+    say('RESULT killed', what, sum('Killing' in y and 'streamme' in y for y in l)); [say('   ', y[:200]) for y in l[-9:]]
 if P == 'list':
     setup(); signin('small'); say('--- channel list in the player after another list, with the remote')
     for n in range(2):
@@ -22,6 +25,7 @@ if P == 'low':
         l = [y for y in adb('logcat', '-d', '-b', 'all', '-v', 'time').splitlines() if re.search(r'lowmemory|lmkd|OutOfMemory|am_kill|am_proc_died|am_anr|ANR in|Killing|has died|Clamp|WaitForGcToComplete|Alloc|heap', y) and ('streamme' in y or 'lowmem' in y or 'OutOf' in y or p in y)]; say(len(l), '\n'.join(l[-14:])[:3500])
         say(sh('cat /proc/meminfo | head -5').replace('\n', ' ')); say([y for _, y in log.marks() if 'heap' in y][-3:])
         if pid() != p: start(); log.wait('home-shown', 200, uptime() - 500); time.sleep(20)
+    kills('low')
 if P == 'multi':
     setup(); signin('small'); TV = E.get('TV') == '1'; bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(4); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); tap('^Multi-view'); time.sleep(4)
     key(22, wait=1)
@@ -82,7 +86,7 @@ if P == 'real':
     say('RESULT real', api, '1.0:', put('/tmp/r10.apk'), ver()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('runs 1.0', bool(pid()), texts()[:8]); a = sh(f'ls -la /data/data/{PKG}/files | head -5'); sh(f'am force-stop {PKG}; echo kept > /data/data/{PKG}/files/mark.txt')
     say('RESULT real', api, '1.1 over 1.0:', put('/tmp/r11.apk'), ver()); say('RESULT real kept:', sh(f'cat /data/data/{PKG}/files/mark.txt').strip()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('RESULT real runs 1.1', bool(pid()), texts()[:10]); shot('real11', 400); say('RESULT real 1.0 over 1.1:', put('/tmp/r10.apk')); say(check_crash('real'))
 if P == 'films':
-    setup(); limit(); t0 = uptime(); signin('real'); bench('notour'); say('RESULT films signed in', log.marks()[-1]); g = log.wait('^films got', 300); m = log.wait('^films matched', 300); say('RESULT films', g and g[0] - t0, m and (m[0] - t0, m[1]), [y for a, y in log.marks() if 'heap films' in y]); time.sleep(3)
+    setup(); limit(); t0 = uptime(); signin('real'); bench('notour'); say('RESULT films signed in', log.marks()[-1]); kills('films sign in'); g = log.wait('^films got', 300); m = log.wait('^films matched', 300); say('RESULT films', g and g[0] - t0, m and (m[0] - t0, m[1]), [y for a, y in log.marks() if 'heap films' in y]); time.sleep(3)
     bench('known'); time.sleep(2); say('RESULT films', log.marks()[-1][1])
     for q in ('something funny', 'a funny film from the 90s', 'thrillers with Tom Hanks', 'films about sharks', 'like Titanic', 'a war film set in Vietnam', 'romantic comedies from the 80s'):
         for i in range(2): t = uptime(); bench('ask|' + q); r = log.wait('^ask ms', 90, t - 100); say('RESULT films ask', q, '->', r and r[1][:170])
