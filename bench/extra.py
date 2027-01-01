@@ -37,6 +37,16 @@ if P == 'watch':
         for b in open('/tmp/w.txt').read().split('T ')[1:]:
             q = dict(re.findall(r'(\w+):\s+(\d+) kB', b)); rows.append(b.split()[0] + ' ' + ' '.join(f"{k}={int(q.get(k, 0)) // 1024}" for k in ('RssAnon', 'RssFile', 'RssShmem', 'MemFree', 'Cached', 'Shmem', 'AnonPages', 'Dirty', 'Slab')))
         say('SAMPLES', what, len(rows)); print('\n'.join(rows), flush=True)
+if P == 'guide':
+    def turn(n): sh(f'settings put system accelerometer_rotation 0; settings put system user_rotation {n}'); time.sleep(4)
+    def count(what): x = texts(); say('RESULT guide', what, 'no guide info:', sum(y == 'No guide info' for y in x), '| own guide:', sum('Own guide' in y for y in x), '| channels:', sum('Channel' in y for y in x), x[14:30])
+    for w in ('old', 'release'):
+        for u in ('stale', 'late'):
+            sh(f'pm uninstall {PKG}'); run(['adb', 'install', '-r', '-d', f'/tmp/app/app-{w}.apk'], 300); turn(0); signin(u); bench('notour')
+            if u == 'stale': bench('feat|xmltv|1'); time.sleep(1); t = uptime(); bench('ownguide|' + HOST + '/guide.xml.gz'); say(log.wait('ownguide', 60, t - 300)); stop(); start(); log.wait('home-shown', 40); time.sleep(3)
+            bench('closeall'); bench('page|GUIDE'); time.sleep(9); sh('input swipe 500 1500 500 500 500; input swipe 500 1500 500 500 500'); time.sleep(7); count(f'{w} {u} upright'); shot(f'{w}-{u}-upright', 400)
+            turn(1); time.sleep(6); shot(f'{w}-{u}-sideways', 640); turn(0); bench('page|LIVE'); time.sleep(4); sh('input swipe 500 1500 500 500 500; input swipe 500 1500 500 500 500'); time.sleep(8); count(f'{w} {u} channels'); shot(f'{w}-{u}-channels', 400)
+            bench('play|live:30'); log.wait('playing', 30); time.sleep(4); sh('input tap 540 300'); time.sleep(3); shot(f'{w}-{u}-player', 640); say('crash', check_crash('guide')); key(4, 4, wait=1); stop()
 if P == 'multi':
     setup(); signin('small'); TV = E.get('TV') == '1'; bench('feat|multiView|1'); bench('page|LIVE'); time.sleep(4); n = find('Test One'); sh(f'input swipe {n[1]} {n[2]} {n[1]} {n[2]} 900'); time.sleep(2); tap('^Multi-view'); time.sleep(4)
     key(22, wait=1)

@@ -124,6 +124,8 @@ class H(BaseHTTPRequestHandler):
             for k, x in (('live', 'get_live_streams'), ('vod', 'get_vod_streams'), ('series', 'get_series')):
                 if a == x: return self.out(lists(k, user, host))
                 if a == f'get_{k}_categories': return self.out(cats(k, user))
+            if user == 'stale' and 'epg' in a + ('epg' if a == 'get_simple_data_table' else ''): x = epg(int(q['stream_id']), None); x['epg_listings'] = [e for e in x['epg_listings'] if int(e['stop_timestamp']) < time.time() - 7200][-4:]; return self.out(x)
+            if user == 'late' and a == 'get_short_epg': return self.out({'epg_listings': []})
             if a == 'get_short_epg': return self.out(epg(int(q['stream_id']), int(q.get('limit', 4)), user == 'dup'))
             if a == 'get_simple_data_table': return self.out(epg(int(q['stream_id']), None, user == 'dup'))
             if a == 'get_vod_info': return self.out(info(int(q['vod_id'])))
