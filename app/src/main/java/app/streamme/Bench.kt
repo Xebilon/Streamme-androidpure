@@ -75,7 +75,7 @@ object Bench {
     }
     @Volatile var asked = 0L
     @Volatile var fonts = ""; @Volatile var vlc = false
-    @Volatile var dark = false
+    @Volatile var dark = false; @Volatile var first = ""
     @Volatile var aged = 0L
     fun answer(what: String) { if (asked > 0) { mark("$what ms=${SystemClock.elapsedRealtime() - asked}"); asked = 0 } }
     fun heap(s: String) { val r = Runtime.getRuntime(); mark("heap $s java=${(r.totalMemory() - r.freeMemory()) / 1048576}MB max=${r.maxMemory() / 1048576}MB native=${Debug.getNativeHeapAllocatedSize() / 1048576}MB") }

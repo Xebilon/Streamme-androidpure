@@ -227,7 +227,7 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
     }
 
     private var shown = false
-    override val dark: Boolean get() = Bench.dark && curUrl.substringAfterLast('/').startsWith("1.") || !shown && player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+    override val dark: Boolean get() = Bench.dark && curUrl == Bench.first || !shown && player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
     private var curUrl = ""
     private var curExt = ""
     private val extraSubs = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -240,7 +240,7 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
     }
     override fun load(url: String, ext: String, startMs: Long) {
         if (url != curUrl) { extraSubs.clear(); wantSub = null }
-        curUrl = url; curExt = ext; shown = false
+        curUrl = url; curExt = ext; shown = false; if (Bench.dark && Bench.first.isEmpty()) Bench.first = url; Bench.mark("load ${url.substringAfterLast('/')}")
         if (startMs > 0) player.setMediaItem(item(), startMs) else player.setMediaItem(item())
         player.prepare()
         player.playWhenReady = true

@@ -93,7 +93,9 @@ if P == 'films':
     key(3); time.sleep(12); ctl(clear=1); say(sh(f'cmd jobscheduler run -f {PKG} 4712').strip()); time.sleep(75); k = sum('vod_info' in y[1] for y in ctl(n=900)['log']); say('RESULT films at night:', k, 'in 75 s', sh('dumpsys jobscheduler | grep -A12 "u0a.*/4712: " | head -14')[:600])
     start(); time.sleep(8); bench('known'); time.sleep(1); say('RESULT films before', a, '| after the night', log.marks()[-1][1]); bench('signout'); time.sleep(4); say('RESULT films password left after signing out:', sh(f'grep -rlE "pass2?\\">pass|password=pass" /data/data/{PKG}/shared_prefs /data/data/{PKG}/no_backup /data/data/{PKG}/files | head') or 'no', check_crash('films'))
 if P == 'dark':
-    setup(); signin('small'); bench('notour'); bench('dark|1'); ctl(clear=1); t = uptime(); bench('play|live:1'); time.sleep(20); say('RESULT dark', [x for x in ctl(n=40)['log'] if '/live/' in x[1]], texts()[:8]); shot('dark')
+    setup(); signin('small'); bench('notour')
+    for w in ('live:20', 'movie:1', 'movie:40'):
+        bench('dark|0'); time.sleep(1); bench('dark|1'); t = uptime(); bench('play|' + w); time.sleep(4); tap('^(Play|Watch).*') if w == 'movie:40' else None; time.sleep(18); say('RESULT dark', w, [(a - t, y) for a, y in log.marks() if a > t and ('load' in y or 'frame' in y or 'playing' in y)][:8], texts()[:6]); shot('dark-' + w.replace(':', '')); key(4, 4, wait=1); bench('closeall'); sh('am force-stop ' + PKG); start(); log.wait('home-shown', 40, uptime() - 200); time.sleep(3)
 if P == 'tvstart':
     setup(); limit(); signin('small'); bench('notour'); time.sleep(8)
     def opens(what):
