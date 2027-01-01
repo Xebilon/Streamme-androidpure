@@ -90,12 +90,12 @@ if P == 'anr':
 if P == 'real':
     import urllib.request
     B = 'https://github.com/Xebilon/Streamme-androidpure/releases/download/'
-    for u, f in ((B + 'build-2/StreamMe-1.0.apk', '/tmp/r10.apk'), (B + 'build-3/StreamMe-1.1.apk', '/tmp/r11.apk')): urllib.request.urlretrieve(u, f)
+    for u, f in ((B + 'build-3/StreamMe-1.1.apk', '/tmp/r10.apk'), (B + 'build-4/StreamMe-1.2.apk', '/tmp/r11.apk')): urllib.request.urlretrieve(u, f)
     api = sh('getprop ro.build.version.sdk').strip(); say(sh('getprop ro.product.cpu.abilist').strip()); sh(f'pm uninstall {PKG}')
     def put(f): r = run(['adb', 'install', '-r', f], 400); return (r.stdout + r.stderr).strip()[-160:]
     def ver(): return ' '.join(sh(f'dumpsys package {PKG} | grep -E "versionName|versionCode|firstInstall"').split())
-    say('RESULT real', api, '1.0:', put('/tmp/r10.apk'), ver()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('runs 1.0', bool(pid()), texts()[:8]); a = sh(f'ls -la /data/data/{PKG}/files | head -5'); sh(f'am force-stop {PKG}; echo kept > /data/data/{PKG}/files/mark.txt')
-    say('RESULT real', api, '1.1 over 1.0:', put('/tmp/r11.apk'), ver()); say('RESULT real kept:', sh(f'cat /data/data/{PKG}/files/mark.txt').strip()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('RESULT real runs 1.1', bool(pid()), texts()[:10]); shot('real11', 400); say('RESULT real 1.0 over 1.1:', put('/tmp/r10.apk')); say(check_crash('real'))
+    say('RESULT real', api, '1.1:', put('/tmp/r10.apk'), ver()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('runs 1.1', bool(pid()), texts()[:8]); a = sh(f'ls -la /data/data/{PKG}/files | head -5'); sh(f'am force-stop {PKG}; echo kept > /data/data/{PKG}/files/mark.txt')
+    say('RESULT real', api, '1.2 over 1.1:', put('/tmp/r11.apk'), ver()); say('RESULT real kept:', sh(f'cat /data/data/{PKG}/files/mark.txt').strip()); sh(f'am start -n {PKG}/.MainActivity'); time.sleep(25); say('RESULT real runs 1.2', bool(pid()), texts()[:10]); shot('real11', 400); say('RESULT real 1.1 over 1.2:', put('/tmp/r10.apk')); say(check_crash('real'))
 if P == 'films':
     setup(); limit(); t0 = uptime(); signin('real'); bench('notour'); say('RESULT films signed in', log.marks()[-1]); kills('films sign in'); g = log.wait('^films got', 300); m = log.wait('^films matched', 300); say('RESULT films', g and g[0] - t0, m and (m[0] - t0, m[1]), [y for a, y in log.marks() if 'heap films' in y]); time.sleep(3)
     bench('known'); time.sleep(2); say('RESULT films', log.marks()[-1][1])

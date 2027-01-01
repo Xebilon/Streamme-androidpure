@@ -1,8 +1,28 @@
 [
  {
   "run": "extra",
-  "part": "anr",
-  "name": "and11-anr1",
+  "part": "real",
+  "name": "real-35",
+  "api": 35,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": ""
+ },
+ {
+  "run": "extra",
+  "part": "real",
+  "name": "real-34",
+  "api": 34,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": ""
+ },
+ {
+  "run": "extra",
+  "part": "real",
+  "name": "real-30",
   "api": 30,
   "users": "",
   "core": 0,
@@ -11,39 +31,9 @@
  },
  {
   "run": "extra",
-  "part": "anr",
-  "name": "and11-anr2",
-  "api": 30,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "extra",
-  "part": "anr",
-  "name": "and11-anr3",
-  "api": 30,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "d",
-  "name": "and11-d1",
-  "api": 30,
-  "users": "",
-  "core": 0,
-  "ram": 0,
-  "heap": ""
- },
- {
-  "run": "features",
-  "part": "d",
-  "name": "and11-d2",
-  "api": 30,
+  "part": "real",
+  "name": "real-24",
+  "api": 24,
   "users": "",
   "core": 0,
   "ram": 0,
