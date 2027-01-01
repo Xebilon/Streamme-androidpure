@@ -1,0 +1,34 @@
+# Makes the film list that Ask StreamMe and the filters use, from Wikidata (free for everyone, CC0). The result is the
+# only thing on the branch "film-list"; the app downloads it from there.
+name: Film list
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 4 * *'   # once a month
+  push:
+    branches: [filmlist]
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Make it
+        run: |
+          kotlinc -version
+          kotlinc app/src/main/java/app/streamme/core/{Text,Genres,Json}*.kt tools/FilmList.kt -include-runtime -d /tmp/list.jar 2>&1 | grep -v "^warning" || true
+          java -Xmx6g -cp /tmp/list.jar FilmListKt /tmp/out
+          ls -la /tmp/out
+      - name: Put it on its branch
+        run: |
+          cd /tmp/out; git init -q -b film-list
+          printf 'The film list StreamMe downloads, made by .github/workflows/film-list.yml from Wikidata (CC0). Replaced every month.\n' > README.md
+          git add -A; git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Film list"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" film-list
