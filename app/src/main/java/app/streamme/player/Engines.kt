@@ -194,9 +194,8 @@ class ExoEngine(ctx: Context, private val view: PlayerView, private val l: Engin
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) = notifyState()
-            override fun onRenderedFirstFrame() { Bench.mark("first-frame") }
+            override fun onRenderedFirstFrame() { shown = true; Bench.mark("first-frame") }
 
-            override fun onRenderedFirstFrame() { shown = true }
 
             override fun onPlayerError(error: PlaybackException) {
                 // 3xxx = container can't be parsed, 4xxx = decoder problems -> worth trying the VLC engine
