@@ -43,6 +43,7 @@ object Bench {
                 val x = i.getStringExtra("x").orEmpty().split('|')
                 when (x[0]) {
                     "signin" -> { mark("signin"); app.signIn(x[1], x[2], x[3], true) }
+                    "update" -> Updates.check(app, true)
                     "signout" -> app.signOut()
                     "frames0" -> synchronized(frames) { frames.clear() }
                     "frames" -> synchronized(frames) { report(x.getOrElse(1) { "" }) }

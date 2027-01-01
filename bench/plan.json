@@ -1,8 +1,8 @@
 [
  {
   "run": "extra",
-  "part": "real",
-  "name": "real-35",
+  "part": "upd",
+  "name": "upd-35",
   "api": 35,
   "users": "",
   "core": 0,
@@ -11,8 +11,18 @@
  },
  {
   "run": "extra",
-  "part": "real",
-  "name": "real-30",
+  "part": "upd",
+  "name": "upd-34",
+  "api": 34,
+  "users": "",
+  "core": 0,
+  "ram": 0,
+  "heap": ""
+ },
+ {
+  "run": "extra",
+  "part": "upd",
+  "name": "upd-30",
   "api": 30,
   "users": "",
   "core": 0,

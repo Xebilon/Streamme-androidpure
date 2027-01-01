@@ -37,6 +37,18 @@ if P == 'watch':
         for b in open('/tmp/w.txt').read().split('T ')[1:]:
             q = dict(re.findall(r'(\w+):\s+(\d+) kB', b)); rows.append(b.split()[0] + ' ' + ' '.join(f"{k}={int(q.get(k, 0)) // 1024}" for k in ('RssAnon', 'RssFile', 'RssShmem', 'MemFree', 'Cached', 'Shmem', 'AnonPages', 'Dirty', 'Slab')))
         say('SAMPLES', what, len(rows)); print('\n'.join(rows), flush=True)
+if P == 'upd':
+    setup(); say('api.github.com from here:', run(['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', 'https://api.github.com/repos/Xebilon/Streamme-androidpure/releases?per_page=12']).stdout)
+    for w in ('old', 'release'):
+        sh(f'pm uninstall {PKG}'); run(['adb', 'install', '-r', '-g', f'/tmp/app/app-{w}.apk'], 300); sh(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow'); signin('small'); stop(); start(); log.wait('home-shown', 60); time.sleep(12)
+        x = texts(); say('RESULT upd', w, 'window:', 'New version' in x, x[:6]); shot(f'{w}-window', 400); tap('^Install$', wait=3); say('   ', texts()[:30])
+        for n in range(40):
+            time.sleep(4); f = sh('dumpsys activity activities | grep -m1 -E "ResumedActivity"').strip()
+            if PKG not in f: break
+        time.sleep(4); say('RESULT upd', w, 'then in front:', f[-110:], texts()[:8], sh(f'ls -la /data/data/{PKG}/cache/updates').split()[-5:]); shot(f'{w}-installer', 400); say('crash', check_crash('upd')); key(4, 4, wait=1)
+    stop(); start(); log.wait('home-shown', 60); bench('closeall'); time.sleep(6); bench('closeall')
+    sh('svc wifi disable; svc data disable; cmd connectivity airplane-mode enable'); time.sleep(8); bench('update'); time.sleep(25); x = texts(); say('RESULT upd no internet:', x[:8]); shot('nonet', 400)
+    sh('cmd connectivity airplane-mode disable; svc wifi enable; svc data enable'); time.sleep(20); tap('^Try again$', wait=10); say('RESULT upd internet again:', texts()[:6]); say('crash', check_crash('upd'))
 if P == 'guide':
     def turn(n): sh(f'settings put system accelerometer_rotation 0; settings put system user_rotation {n}'); time.sleep(4)
     def count(what, pat): x = texts(); say('RESULT guide', what, 'no guide info:', sum(y == 'No guide info' for y in x), '| programmes:', sum(bool(re.search(pat, y)) for y in x), x[:40])

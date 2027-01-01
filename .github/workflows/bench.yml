@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs: { plan: '${{ steps.p.outputs.plan }}' }
-    env: { STREAMME_BUILD: 900 }
+    env: { STREAMME_BUILD: 3 }
     steps:
       - uses: actions/checkout@v5
       - id: p
