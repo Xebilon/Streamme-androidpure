@@ -1,4 +1,5 @@
-# The code is open, so there is nothing to hide, and problem reports stay readable
+# The code is open, so there is nothing to hide. Some classes are still joined: mapping.txt, kept with each release's
+# build, turns a problem report back into the names and lines of the code
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 

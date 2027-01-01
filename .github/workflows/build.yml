@@ -57,7 +57,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: StreamMe-${{ steps.ver.outputs.v }}
-          path: StreamMe-${{ steps.ver.outputs.v }}.apk
+          path: |
+            StreamMe-${{ steps.ver.outputs.v }}.apk
+            app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
 
       # The release text: what's new (from RELEASE_NOTES.md), then how to install.
       # The app shows the "What's new" part in its update pop-up.

@@ -42,7 +42,7 @@ android {
 
     buildTypes {
         release {
-            // unused code is left out and the rest made quicker; names stay, so problem reports can be read
+            // unused code is left out and the rest made quicker (see proguard-rules.pro)
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("streamme")
