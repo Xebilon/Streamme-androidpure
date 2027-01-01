@@ -58,7 +58,7 @@ fun SortAndFilter(kind: Kind, close: () -> Unit) {
             for ((n, a, b) in listOf(Triple("Last 2 years", now - 1, 0), Triple("2020s", 2020, 2029), Triple("2010s", 2010, 2019), Triple("2000s", 2000, 2009), Triple("1990s", 1990, 1999), Triple("1980s", 1980, 1989), Triple("Before 1980", 0, 1979))) { val on = f.from == a && f.to == b; Choice(n, on) { s.filter = if (on) f.copy(from = 0, to = 0) else f.copy(from = a, to = b) } }
             Choice("From ${if (f.from > 0) f.from else "any year"}", f.from > 0) { years = "from" }; Choice("To ${if (f.to > 0) f.to else "any year"}", f.to > 0) { years = "to" }
         }
-        if (movie && more && app.library?.raw?.fromPlaylist != true) Group("Length") { for ((id, n) in listOf("short" to "Under 90 min", "mid" to "90 min – 2 h", "long" to "Over 2 h")) Choice(n, f.length == id) { s.filter = f.copy(length = if (f.length == id) "" else id) } }
+        if (movie && more) Group("Length") { for ((id, n) in listOf("short" to "Under 90 min", "mid" to "90 min – 2 h", "long" to "Over 2 h")) Choice(n, f.length == id) { s.filter = f.copy(length = if (f.length == id) "" else id) } }
         if (more || !movie) { Heading("With"); Field(f.person, { s.filter = s.filter.copy(person = it) }, "An actor or a director", action = ImeAction.Search) }
         if (movie && f.needsDetails) { val all = app.library!!.movies.size; val known = app.learner.known
             if (known < all) Muted((if (app.learner.getting) "Getting the film list… " else "") + "Details known for %,d of %,d films so far. StreamMe looks up more in the background; until then a film without them is left out.".format(known, all), Modifier.padding(top = 10.dp), 12.5.sp) }
@@ -95,7 +95,7 @@ fun AskWindow(close: () -> Unit) = Window(close) {
             // "like Alien": its own genres, director and cast first, when they haven't been looked up yet
             app.library?.title(h.wish.like)?.let { if (cat.fact(it) == null) kotlinx.coroutines.withTimeoutOrNull(7000) { extra(app, it) } }
             // the first time: the film list is still coming, and a moment's wait gives a far better answer
-            if (app.learner.getting) kotlinx.coroutines.withTimeoutOrNull(25_000) { while (app.learner.getting) delay(200) }
+            if (app.learner.getting || !app.learner.ready) kotlinx.coroutines.withTimeoutOrNull(25_000) { while (app.learner.getting || !app.learner.ready) delay(200) }
             val a = withContext(Dispatchers.Default) { ask.answer(h) }
             // what could fit but isn't known yet is looked up first
             val more = withContext(Dispatchers.Default) { a.wish?.let { ask.worthAsking(it) } }; if (!more.isNullOrEmpty()) app.learner.hurry(more)
