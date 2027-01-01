@@ -90,7 +90,7 @@ fun LivePage(app: AppModel, modifier: Modifier) {
 @Composable
 private fun ChannelSide(app: AppModel, card: ChannelCard, list: List<ChannelCard>, number: Int, modifier: Modifier) {
     val p = LocalPalette.current
-    val day by produceState(app.guide.known(card.item.id), card.key, app.library) { value = app.guide.known(card.item.id); if (app.guideOn) { delay(450); value = app.guide.upcoming(card.item.id); delay(500); val d = app.guide.day(card.item.id); if (d.isNotEmpty()) value = d } }
+    val day by produceState(app.guide.known(card.item.id), card.key, app.library, app.ownGuides.version) { value = app.guide.known(card.item.id); if (app.guideOn) { delay(450); value = app.guide.upcoming(card.item.id); delay(500); val d = app.guide.day(card.item.id); if (d.isNotEmpty()) value = d } }
     app.minute; val at = app.now(); val now = Guide.nowNext(day, at); val later = day.filter { it.start > (now.next ?: now.current)?.start ?: Long.MAX_VALUE }.take(40)
     val before = if (card.catchUp == null || !app.has("startOver")) emptyList() else day.filter { it.end <= at && it.end > at - 18 * 3_600_000 }.takeLast(24); var showBefore by remember(card.key) { mutableStateOf(false) }
     LazyColumn(modifier.focusGroup(), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -165,7 +165,7 @@ fun GuidePage(app: AppModel, modifier: Modifier) {
                 .drawWithContent { drawContent(); val x = name.toPx() + (now - from) / MIN.toFloat() * pxPerMin; if (x > name.toPx() && x < size.width) drawLine(p.accent, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx()) }, contentPadding = PaddingValues(bottom = 30.dp)) {
                 itemsIndexed(list, { _, c -> c.key }) { i, c ->
                     val start = app.guide.known(c.item.id)
-                    val day by produceState(start, c.key, app.library) { delay(300); val s = app.guide.upcoming(c.item.id); if (s.isNotEmpty() && value.size <= s.size) value = s; delay(500); val d = app.guide.day(c.item.id); if (d.isNotEmpty()) value = Guide.merge(d, s) }
+                    val day by produceState(start, c.key, app.library, app.ownGuides.version) { delay(300); val s = app.guide.upcoming(c.item.id); if (s.isNotEmpty() && value.size <= s.size) value = s; delay(500); app.guide.day(c.item.id); app.guide.known(c.item.id).let { if (it.isNotEmpty()) value = it } }
                     Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.width(name).fillMaxHeight().padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp).then(if (i == 0) Modifier.startHere() else Modifier).press(9.dp, onLong = { app.open(Overlay.ChannelMenu(c.key)) }) { app.play(c, list) }.padding(horizontal = 6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
                             if (!phone) { Label("${i + 1}", Modifier.widthIn(min = 20.dp), 11.5.sp, p.dim); Logo(c.item.logo, c.item.name, Modifier.size(38.dp, 29.dp)) }; Label(c.item.name, Modifier.weight(1f), 12.5.sp, weight = FontWeight.SemiBold, lines = 2); if (c.catchUp != null) Icon(Icons.arc, tint = p.accent, size = 12.dp, name = "Catch-up")
@@ -199,7 +199,7 @@ fun GuidePage(app: AppModel, modifier: Modifier) {
 @Composable
 private fun PhoneGuideCard(app: AppModel, c: ChannelCard, n: Int, list: List<ChannelCard>, start: Modifier) {
     val p = LocalPalette.current
-    val l by produceState(app.guide.known(c.item.id), c.key, app.minute / 120_000) { delay(250); value = app.guide.upcoming(c.item.id) }
+    val l by produceState(app.guide.known(c.item.id), c.key, app.minute / 120_000, app.library, app.ownGuides.version) { delay(250); value = app.guide.upcoming(c.item.id) }
     val at = app.now(); val shown = l.filter { it.end > at }.take(4)
     Column(Modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(12.dp)).padding(8.dp)) {
         Row(start.fillMaxWidth().press(8.dp, onLong = { app.open(Overlay.ChannelMenu(c.key)) }) { app.play(c, list) }.padding(6.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) { Label("$n", size = 12.sp, color = p.dim); Logo(c.item.logo, c.item.name); Label(c.item.name, Modifier.weight(1f), weight = FontWeight.SemiBold, lines = 1); c.catchUp?.let { CatchUpMark(it.catchUpDays) } }

@@ -156,6 +156,8 @@ class Learner(private val app: AppModel) {
 class OwnGuides(private val app: AppModel, private val http: Http) {
     var data by androidx.compose.runtime.mutableStateOf<OwnGuide?>(null); private set
     var updating by androidx.compose.runtime.mutableStateOf(false); private set
+    /** goes up when your own guide, or what it's used for, changes: what's on the screen then looks again */
+    var version by androidx.compose.runtime.mutableIntStateOf(0); private set
     private var file: File? = null
     private fun key(name: String) = "$name:${app.account.id}"
 
@@ -165,7 +167,7 @@ class OwnGuides(private val app: AppModel, private val http: Http) {
 
     fun open(f: File) { file = f; data = null; app.guide.own = null; app.guide.picks = emptyMap(); app.scope.launch { val g = withContext(Dispatchers.IO) { OwnGuide.load(f) }; if (file == f) { data = g; apply() } } }
     /** hands it to the guide */
-    fun apply() { app.guide.own = if (on) data else null; app.guide.picks = if (on) picks else emptyMap(); app.changed() }
+    fun apply() { app.guide.own = if (on) data else null; app.guide.picks = if (on) picks else emptyMap(); version++; app.changed() }
 
     suspend fun update(from: List<String> = urls, onBytes: (Int, Long) -> Unit = { _, _ -> }): OwnGuide {
         updating = true

@@ -63,7 +63,7 @@ fun GoOnCard(w: Watched, modifier: Modifier = Modifier, onFocus: ((Boolean) -> U
 @Composable
 fun nowOn(channelId: String, wait: Long = 250): Guide.Now {
     val app = LocalApp.current; if (!app.guideOn) return Guide.Now(null, null)
-    val list by produceState(app.guide.known(channelId), channelId, app.minute / 120_000, app.library) { delay(wait); value = app.guide.upcoming(channelId) }
+    val list by produceState(app.guide.known(channelId), channelId, app.minute / 120_000, app.library, app.ownGuides.version) { delay(wait); value = app.guide.upcoming(channelId) }
     app.minute
     return Guide.nowNext(list, app.now())
 }
