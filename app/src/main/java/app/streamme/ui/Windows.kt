@@ -192,11 +192,17 @@ fun RecordingsWindow(close: () -> Unit) { val app = LocalApp.current; val l by p
 /* ---------- a new version ---------- */
 @Composable
 fun UpdateWindow(close: () -> Unit) = Popup(close) { val app = LocalApp.current; val r = Updates.available; val pc = Updates.progress
-    if (r == null) { Muted("You have the newest version."); return@Popup }
+    val wrong = Updates.problem; val page = { link(app, Releases.PAGE) }
+    if (r == null && wrong.isNotEmpty()) {
+        Label("Couldn’t check for updates", size = 21.sp, weight = FontWeight.Bold); Muted(wrong, Modifier.padding(top = 8.dp))
+        Buttons { Btn("Try again", Modifier.startHere(), Icons.refresh, Look.PRIMARY) { Updates.check(app, true) }; Btn("Open the download page", onClick = page); Btn("Close", onClick = close) }; return@Popup
+    }
+    if (r == null) { Muted(if (Updates.checking) "Checking…" else "You have the newest version."); return@Popup }
     Tag("New version"); Label("StreamMe ${r.version}", size = 23.sp, weight = FontWeight.Bold); Muted("You have ${AppModel.VERSION}.")
     for (x in Updates.newer) { if (Updates.newer.size > 1) Heading("StreamMe ${x.version}"); Notes(x.notes) }
     if (pc != null) { Muted("Downloading… $pc%", Modifier.padding(top = 10.dp)); Bar(pc / 100f, Modifier.padding(top = 6.dp), 4.dp) }
-    Buttons { Btn(if (pc == null) "Install" else "Downloading…", Modifier.startHere(), Icons.download, Look.PRIMARY, enabled = pc == null) { Updates.install(app) }; Btn("Later", onClick = close) }
+    if (wrong.isNotEmpty()) Muted("$wrong Or get it with your browser.", Modifier.padding(top = 10.dp))
+    Buttons { Btn(if (pc == null) (if (wrong.isEmpty()) "Install" else "Try again") else "Downloading…", Modifier.startHere(), Icons.download, Look.PRIMARY, enabled = pc == null) { Updates.install(app) }; if (wrong.isNotEmpty()) Btn("Open the download page", onClick = page); Btn("Later", onClick = close) }
 }
 /** release notes: the little of Markdown that they use */
 @Composable
