@@ -389,7 +389,7 @@ class AppModel(val ctx: Context, private val http: Http = AndroidHttp(), dir: Fi
         library = withContext(Dispatchers.Default) {
             countries = Countries.ofCategories(raw)
             val out = if (chosen == null) emptySet() else countries.filterValues { if (it == Countries.OTHER) !chosen.second else it !in chosen.first }.keys
-            Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver)).also { it.newestMovies; it.newestSeries; it.hasDates }   // sorted here, not while Home is drawn
+            Library.build(raw, saved.rules(raw, p, open, Device.hevc, out, saver)).also { it.newestMovies; it.newestSeries; it.hasDates; Text.forgetKeys() }   // sorted here, not while Home is drawn
         }.also { catalog = Catalog(it, learner.book) }
     }
     private var building: Job? = null

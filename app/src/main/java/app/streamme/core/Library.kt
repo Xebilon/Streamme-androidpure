@@ -103,7 +103,7 @@ class Library private constructor(
             }
             // films and series at the same time: this is what opening a big library waits for
             var s: Titles? = null; var wrong: Throwable? = null
-            val side = if (raw.series.size > 2000) Thread({ try { s = titles(raw.series) } catch (e: Throwable) { wrong = e } }, "series").apply { start() } else null
+            val side = if (raw.series.size > 2000 && Runtime.getRuntime().maxMemory() > 320_000_000) Thread({ try { s = titles(raw.series) } catch (e: Throwable) { wrong = e } }, "series").apply { start() } else null
             val m = titles(raw.movies); if (side != null) side.join() else s = titles(raw.series); wrong?.let { throw it }
             val movies = m.shown; val series = s!!.shown
             val titleCards = m.cards.also { it.putAll(s!!.cards) }; val titlesIn = m.lists.also { it.putAll(s!!.lists) }

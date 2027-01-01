@@ -65,7 +65,7 @@ class Learner(private val app: AppModel) {
 
     /** a little while after StreamMe opens: the film list, then the newest films first */
     fun start() { if (!wanted()) return
-        getList(6000); if (can()) app.scope.launch(jobs) { delay(20_000); loading?.join(); lists?.join(); fill(emptyList()) } }
+        getList(if (app.tv) 15_000 else 6000); if (can()) app.scope.launch(jobs) { delay(20_000); loading?.join(); lists?.join(); fill(emptyList()) } }
     /** back in StreamMe: what was found while it was closed */
     fun back() { val f = file ?: return; val b = book; val n = Night.found(f); Night.pause(app.ctx); app.scope.launch(jobs) { delay(4000)   // (a round that is going on stops now, and writes down what it has)
         val some = withContext(Dispatchers.IO) { n.exists().also { b.merge(n) } }; if (some) { news(); save() }; if (wanted()) getList(20_000) } }
@@ -130,7 +130,7 @@ class Learner(private val app: AppModel) {
                 val sign = withContext(quiet) { var h = 7L; for (c in lib.movies) if (!b.asked(c) && (b.of(c) == null)) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
                 if (marks.getString(f.name, "") == sign && listed(f).exists()) return@launch
                 getting = true
-                val facts = withContext(quiet) { val mine = coroutineContext[Job]; FilmList.match(GZIPInputStream(gz.inputStream().buffered(64 * 1024), 64 * 1024), lib.movies, b) { mine?.isActive != false } }
+                val facts = withContext(quiet) { val mine = coroutineContext[Job]; FilmList.match({ GZIPInputStream(gz.inputStream().buffered(64 * 1024), 64 * 1024) }, lib.movies, b) { mine?.isActive != false } }
                 if (facts.isEmpty()) return@launch
                 b.list(facts); news()
                 val now = withContext(quiet) { FactBook.write(listed(f), facts); var h = 7L; for (c in lib.movies) if (!b.asked(c) && b.of(c) == null) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
