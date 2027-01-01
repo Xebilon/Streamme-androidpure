@@ -10,5 +10,5 @@ StreamMe **1.3**: bring your backup back at the sign-in, Ask StreamMe knows name
 
 ### Updating inside the app
 - **Checking for a new version works again.** StreamMe now asks at an address without a limit, and has others to fall back on. If it still doesn't work, it says why and can open the download page.
-- A download that is cut off goes on where it was.
+- A download that is cut off goes on where it was, and the *Install* button is at the top of the window.
 - This is in the app from 1.3 on, so install 1.3 itself by hand.
