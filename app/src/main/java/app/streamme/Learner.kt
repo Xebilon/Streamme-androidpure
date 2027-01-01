@@ -61,7 +61,8 @@ class Learner(private val app: AppModel) {
     fun start() { if (!wanted()) return
         news(); getList(6000); if (can()) app.scope.launch(jobs) { delay(20_000); loading?.join(); lists?.join(); fill(emptyList()) } }
     /** back in StreamMe: what was found while it was closed */
-    fun back() { val f = file ?: return; val b = book; val n = Night.found(f); Night.pause(app.ctx); app.scope.launch(jobs) { val some = withContext(Dispatchers.IO) { n.exists().also { b.merge(n) } }; if (some) { news(); save() }; if (wanted()) getList(20_000) } }
+    fun back() { val f = file ?: return; val b = book; val n = Night.found(f); Night.pause(app.ctx); app.scope.launch(jobs) { delay(4000)   // (a round that is going on stops now, and writes down what it has)
+        val some = withContext(Dispatchers.IO) { n.exists().also { b.merge(n) } }; if (some) { news(); save() }; if (wanted()) getList(20_000) } }
     /** closed or asleep: the rest can go on while the device charges */
     fun away() {
         val f = file ?: return; val lib = app.library ?: return

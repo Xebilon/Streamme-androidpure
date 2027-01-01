@@ -101,4 +101,24 @@ class FindingTest {
         assertEquals("Provider", s.upcoming("1")[0].title); assertEquals("Morgon 'TV': Del 2", s.upcoming("2")[0].title); assertEquals(true, s.hasOwn("1")); assertEquals(false, s.hasOwn("2"))
         s.picks = mapOf("1" to "svt1.se"); assertEquals("Morgon 'TV': Del 2", s.upcoming("1")[0].title); assertEquals("Morgon 'TV': Del 2", s.known("1")[0].title)
     }
+
+    @Test fun theFilmListFitsTheLibrary() {
+        fun film(id: String, name: String, year: String = "", tmdb: String = "") = Title(Kind.MOVIE, id, name, cat = "1", tmdb = tmdb, year = year)
+        val films = listOf(film("1", "SE| Hajen (1975) 4K"), film("2", "EN - Heat - 1995"), film("3", "Something Else Entirely", tmdb = "13"), film("4", "Titanic"), film("5", "Solaris"), film("6", "Jaws (1999)"), film("7", "Blade Runner 2049"))
+        val lib = Library.build(RawLibrary(false, 0, mapOf(Kind.MOVIE to listOf(Category("1", "Films"))), emptyList(), films, emptyList()))
+        val list = "StreamMe films\t1\t0\t9\tAction,Drama,Thriller\n" + listOf(
+            "578\t72\t1975\t124\tAC\tSteven Spielberg\tRichard Dreyfuss\tgreat white shark\tjaws|hajen", "949\t60\t1995\t170\tC\tMichael Mann\tAl Pacino\t\theat", "13\t138\t1994\t142\tB\tRobert Zemeckis\tTom Hanks\tVietnam\tforrest gump",
+            "597\t139\t1997\t194\tB\tJames Cameron\tKate Winslet\t\ttitanic", "1\t9\t1953\t98\tB\tJean Negulesco\t\t\ttitanic", "593\t50\t1972\t167\tB\tAndrei Tarkovsky\t\t\tsolaris", "2103\t40\t2002\t99\tB\tSteven Soderbergh\t\t\tsolaris",
+            "335984\t90\t2017\t164\tA\tDenis Villeneuve\tPenélope Test\t\tblade runner 2049").joinToString("\n")
+        val book = FactBook(); book.list(FilmList.match(list.byteInputStream(), lib.movies, book)); fun of(id: String) = book.of(lib.movies.first { it.item.id == id })
+        assertEquals("Steven Spielberg", of("1")?.director); assertEquals(listOf("Action", "Thriller"), of("1")?.genres); assertEquals(170, of("2")?.minutes); assertEquals("1995", lib.movies.first { it.item.id == "2" }.year)
+        assertEquals("Tom Hanks", of("3")?.cast); assertEquals(1997, of("4")?.year); assertEquals(null, of("5")); assertEquals(null, of("6")); assertEquals(2017, of("7")?.year)
+        assertTrue(Fact.Finder("penelope").inNames(of("7")!!)); assertTrue(Fact.Finder("Tom Hanks").inNames(of("3")!!, true)); assertFalse(Fact.Finder("om hanks").inNames(of("3")!!, true)); assertFalse(Fact.Finder("vietnam").inNames(of("3")!!)); assertTrue(Fact.Finder("vietnam").anywhere(of("3")!!))
+        assertFalse(book.asked(lib.movies.first { it.item.id == "3" }))
+        val ask = Ask(Catalog(lib, book), { false }); assertEquals(listOf("Hajen"), ask.answer(ask.hear("films about sharks", null)).titles.map { it.name })
+        // the provider's own details win, and the list fills in what they leave out
+        book.learn(lib.movies.first { it.item.id == "3" }, mapOf("plot" to "Life is like a box", "genre" to "Comedy")); of("3")!!.let { assertEquals(listOf("Comedy"), it.genres); assertEquals("Tom Hanks", it.cast); assertEquals("Vietnam", it.about); assertEquals(142, it.minutes) }
+        val f = java.io.File.createTempFile("facts", ""); book.save(f); val again = FactBook(); again.load(f); assertEquals("Life is like a box", again.of(lib.movies.first { it.item.id == "3" })?.plot); f.delete()
+        assertEquals(6, ask.worthAsking(ask.hear("a film about boxes", null).wish).size)
+    }
 }
