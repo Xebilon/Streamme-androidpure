@@ -15,7 +15,7 @@ sealed interface Item {
     val source: Int
     /** what the search looks through: lower case, without accents */
     val search: String
-    val key: String get() = kind.id + ":" + id
+    val key: String
 }
 
 class Channel(
@@ -33,6 +33,7 @@ class Channel(
     parsed: ChannelName? = null,
 ) : Item {
     override val kind get() = Kind.LIVE
+    override val key: String = "live:" + id
     /** the name without quality words, the picture's size and whether it's HEVC: which channels are the same one */
     val tidy: ChannelName = parsed ?: Names.channel(name)
     override val search: String = Text.norm(name)
@@ -67,6 +68,7 @@ class Title(
     val episodes: List<Episode> = emptyList(),
     parsed: TitleName? = null,
 ) : Item {
+    override val key: String = kind.id + ":" + id   // (kept: it's asked for again and again)
     val tidy: TitleName = parsed ?: Names.title(fullName)
     override val name: String get() = tidy.title
     val year: String = year.ifEmpty { tidy.year }
