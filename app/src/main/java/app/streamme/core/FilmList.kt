@@ -16,13 +16,19 @@ object FilmList {
      * The facts for [films], by [FactBook.key]. First by the film's TMDB number, when the provider gives one; else by title
      * and year (a year more or less is fine). A title without a year counts when one film of that name is much better known.
      */
-    fun match(input: InputStream, films: List<TitleCard>, book: FactBook, go: () -> Boolean = { true }): Map<String, Fact> {
+    fun match(open: () -> InputStream, films: List<TitleCard>, book: FactBook, go: () -> Boolean = { true }): Map<String, Fact> {
+        // a few thousand at a time where memory is short: the list is read again for each part
+        val part = if (Runtime.getRuntime().maxMemory() < 320_000_000) 12_000 else 100_000
+        val out = HashMap<String, Fact>(films.size); for (l in films.chunked(part)) { if (!go()) return emptyMap(); match(open(), l, book, go, out) }
+        return out
+    }
+    private fun match(input: InputStream, films: List<TitleCard>, book: FactBook, go: () -> Boolean, out: HashMap<String, Fact>) {
         class Want(val card: TitleCard, val year: Int)
         val byNumber = HashMap<String, ArrayList<TitleCard>>(); val byTitle = HashMap<String, ArrayList<Want>>()
         for (c in films) {
             for (v in c.versions) if (v.tmdb.isNotEmpty() && v.tmdb != "0") byNumber.getOrPut(v.tmdb) { ArrayList(1) }.let { if (it.lastOrNull() !== c) it.add(c) }
             for (v in c.versions) { 
-                val k = Text.titleKey(v.name); val y = v.year.toIntOrNull() ?: c.year.toIntOrNull() ?: 0
+                val k = Text.plainKey(v.name); val y = v.year.toIntOrNull() ?: c.year.toIntOrNull() ?: 0
                 fun want(k: String, y: Int) { if (k.isNotEmpty()) byTitle.getOrPut(k) { ArrayList(1) }.let { l -> if (l.none { it.card === c && it.year == y }) l.add(Want(c, y)) } }
                 want(k, y)
                 // "Pool Sharks 1915": maybe a year, maybe part of the title
@@ -31,10 +37,10 @@ object FilmList {
         }
         val hits = HashMap<TitleCard, Hit>()
         input.bufferedReader().use { r ->
-            val head = r.readLine().orEmpty().split('\t'); if (head.size < 5 || head[0] != "StreamMe films" || head[1] != "1") return emptyMap()
+            val head = r.readLine().orEmpty().split('\t'); if (head.size < 5 || head[0] != "StreamMe films" || head[1] != "1") return
             val names = head[4].split(','); val genres = HashMap<String, List<String>>(); val at = IntArray(9); var n = 0
             while (true) {
-                val l = r.readLine() ?: break; if (++n % 5000 == 0 && !go()) return emptyMap()
+                val l = r.readLine() ?: break; if (++n % 5000 == 0 && !go()) return
                 var k = 0; var i = l.indexOf('\t'); while (i >= 0 && k < 8) { at[k++] = i; i = l.indexOf('\t', i + 1) }
                 if (k < 8) continue
                 var fact: Fact? = null
@@ -61,9 +67,7 @@ object FilmList {
                 }
             }
         }
-        val out = HashMap<String, Fact>()
         for ((c, h) in hits) if (!(h.score == 1 && (h.unsure || h.fame < 3))) for (v in c.versions) out[book.key(v)] = h.fact
-        return out
     }
     private fun number(s: String, from: Int, to: Int): Int { var n = 0; for (i in from until to) { val d = s[i] - '0'; if (d !in 0..9) return n; n = n * 10 + d }; return n }
 }

@@ -76,8 +76,12 @@ object Text {
     fun titleKey(t: String): String {
         keys[t]?.let { return it }
         if (keys.size > 100_000) keys.clear()
-        return spaced(norm(t)).trim().also { keys[t] = it }
+        return plainKey(t).also { keys[t] = it }
     }
+    /** the same, without remembering it */
+    fun plainKey(t: String): String = spaced(norm(t)).trim()
+    /** once the library is put together they have done their work, and they take a good deal of memory */
+    fun forgetKeys() = keys.clear()
 
     /** "alien 6 covenant" -> "alien covenant" */
     fun franchiseFree(t: String): String {
