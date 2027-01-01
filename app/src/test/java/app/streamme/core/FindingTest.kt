@@ -93,6 +93,18 @@ class FindingTest {
         assertEquals("3|k5.se", g.map["3"]); assertEquals("svt1.se", g.map["1"]); assertTrue("3|other.uk" in g.programmes); assertFalse("other.uk" in g.programmes); assertEquals(listOf("gone"), g.failed)
         try { OwnGuide.fetch(Web(mapOf("a" to "<html><body>Sign in to see this page, please</body></html>")), listOf("a"), channels, emptyList(), now); fail() } catch (_: IOException) {}
     }
+    /** the provider still lists yesterday, or has nothing in the short answer: the list said "No guide info" and the grid didn't */
+    @Test fun anOldGuideFromTheProviderIsNoGuide() = runBlocking {
+        val g = OwnGuide.fetch(Web(mapOf("a" to xml)), listOf("a"), channels, emptyList(), now); val l = Library.build(RawLibrary(false, 0, cats, channels, emptyList(), emptyList()))
+        fun one(title: String, from: Long) = """{"epg_listings":[{"title":"$title","start_timestamp":"${(now + from * 60_000) / 1000}","stop_timestamp":"${(now + (from + 30) * 60_000) / 1000}"}]}"""
+        val asked = ArrayList<String>()
+        val api = Api(object : Http { override suspend fun <T> get(url: String, onBytes: (Long) -> Unit, read: (Reader) -> T): T { asked.add(url); return read(StringReader(if (Regex("stream_id=3\\b") in url) (if ("simple_data" in url) one("The whole day!", 0) else """{"epg_listings":[]}""") else one("Yes, a day ago", -900))) } }, Account("http://a", "b", "c"))
+        val s = GuideSource(api, { l }, { now }); s.own = g
+        val up = s.upcoming("1"); assertEquals("Morgon 'TV': Del 2", up.first { it.end > now }.title); assertEquals(up.map { it.title }, s.known("1").map { it.title })
+        assertEquals("Morgon 'TV': Del 2", s.day("1").first { it.end > now }.title); assertEquals("Morgon 'TV': Del 2", s.known("1").first { it.end > now }.title)
+        assertEquals("The whole day!", s.upcoming("3").single().title); assertEquals("The whole day!", s.known("3").single().title)
+        asked.clear(); s.own = null; s.clear(); assertEquals("Yes, a day ago", s.upcoming("2").single().title); assertTrue(asked.none { "simple_data" in it })   // (no guide id: the whole day isn't asked for)
+    }
     @Test fun ownGuideIsOnlyABackup() = runBlocking {
         val g = OwnGuide.fetch(Web(mapOf("a" to xml)), listOf("a"), channels, emptyList(), now); val l = Library.build(RawLibrary(false, 0, cats, channels, emptyList(), emptyList()))
         val answer = """{"epg_listings":[{"title":"UHJvdmlkZXI=","start_timestamp":"${now / 1000}","stop_timestamp":"${now / 1000 + 600}"}]}"""

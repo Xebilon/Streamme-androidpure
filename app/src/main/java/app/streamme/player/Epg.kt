@@ -62,22 +62,32 @@ object Epg {
      */
     fun peekAny(ch: String, ids: List<String>): List<Prog>? {
         if (ch in forced) return backup[ch] ?: emptyList()
-        synchronized(picked) { picked[ch] }?.let { p -> peek(p)?.let { if (it.isNotEmpty()) return it } }
+        synchronized(picked) { picked[ch] }?.let { p -> peek(p)?.let { if (goesOn(it)) return it } }
         if (ids.isEmpty() || api == null) return backup[ch]
-        var all = true
-        for (id in ids) { val l = peek(id); if (l == null) all = false else if (l.isNotEmpty()) return l }
-        return if (all) backup[ch] ?: emptyList() else null   // the provider has nothing: your own guide, if it has the channel
+        var all = true; var old: List<Prog>? = null
+        for (id in ids) { val l = peek(id); if (l == null) all = false else if (goesOn(l)) return l else if (l.isNotEmpty() && old == null) old = l }
+        if (!all) return null
+        // the provider has nothing, or only what's over: your own guide, if it has the channel, else the provider's whole day
+        backup[ch]?.let { if (goesOn(it)) return it }
+        return peek(DAY + ids[0])?.let { l -> if (goesOn(l)) l else old ?: backup[ch] ?: l }
     }
+    /** a list that ended hours ago is no guide: some providers go on sending one */
+    private fun goesOn(l: List<Prog>) = now().let { at -> l.any { it.end > at } }
+    private const val DAY = "day:"
 
     /** Asks the versions in turn until one has listings, and remembers it. Calls [cb] once (empty if none has a guide). */
     fun getAny(ch: String, ids: List<String>, cb: (List<Prog>) -> Unit) {
         if (ch in forced) { cb(backup[ch] ?: emptyList()); return }
         val list = (listOfNotNull(synchronized(picked) { picked[ch] }) + ids).distinct()
         if (list.isEmpty() || api == null) { backup[ch]?.let { cb(it) }; return }
+        var old = emptyList<Prog>()
         fun step(i: Int) {
-            if (i >= list.size) { cb(backup[ch] ?: emptyList()); return }
+            if (i >= list.size) {
+                val own = backup[ch]; if (own != null && goesOn(own)) { cb(own); return }
+                get(DAY + (ids.firstOrNull() ?: list[0])) { l -> cb(if (goesOn(l)) l else old.ifEmpty { own ?: l }) }; return
+            }
             get(list[i]) { l ->
-                if (l.isNotEmpty()) { synchronized(picked) { picked[ch] = list[i] }; cb(l) } else step(i + 1)
+                if (goesOn(l)) { synchronized(picked) { picked[ch] = list[i] }; cb(l) } else { if (old.isEmpty()) old = l; step(i + 1) }
             }
         }
         step(0)
@@ -102,7 +112,7 @@ object Epg {
 
     private class Job(val sid: String, val base: String) : Runnable {
         override fun run() {
-            val list = try { fetch("$base&action=get_short_epg&stream_id=$sid&limit=4") } catch (_: Exception) { null }
+            val list = try { if (sid.startsWith(DAY)) fetch("$base&action=get_simple_data_table&stream_id=${sid.removePrefix(DAY)}").filter { it.end > now() - 6 * 3_600_000L && it.start < now() + 24 * 3_600_000L } else fetch("$base&action=get_short_epg&stream_id=$sid&limit=4") } catch (_: Exception) { null }
             if (list != null) synchronized(cache) { cache[sid] = Entry(System.currentTimeMillis(), list) }
             val cbs = synchronized(waiting) { waiting.remove(sid) } ?: return
             main.post { cbs.forEach { it(list ?: emptyList()) } }
