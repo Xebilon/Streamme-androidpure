@@ -6,8 +6,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 3 4 * *'   # once a month
-  push:
-    branches: [filmlist]
 
 permissions:
   contents: write
