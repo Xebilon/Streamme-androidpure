@@ -130,7 +130,7 @@ class CoreTest {
 
     @Test fun asksOtherVersionsForTheGuide() = runBlocking {
         val f = provider(); val lib = Library.build(load(f).library)
-        f.answers["get_short_epg"] = """{"epg_listings":[{"title":"News","start_timestamp":1,"stop_timestamp":2}]}"""
+        f.answers["get_short_epg"] = """{"epg_listings":[{"title":"News","start_timestamp":1,"stop_timestamp":${clock / 1000 + 36_000}}]}"""
         f.asked.clear()
         val g = GuideSource(Api(f, account), { lib }, { clock })
         assertEquals("News", g.upcoming("10").single().title); assertTrue("stream_id=11" in f.asked.single())
