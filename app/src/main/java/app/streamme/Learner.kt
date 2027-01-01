@@ -130,7 +130,7 @@ class Learner(private val app: AppModel) {
                 val sign = withContext(quiet) { var h = 7L; for (c in lib.movies) h = h * 31 + c.key.hashCode(); "${gz.lastModified()}:$h" }
                 if (marks.getString(f.name, "") == sign && listed(f).exists()) return@launch
                 getting = true
-                val facts = withContext(quiet) { val mine = coroutineContext[Job]; FilmList.match({ GZIPInputStream(gz.inputStream().buffered(64 * 1024), 64 * 1024) }, lib.movies, b) { mine?.isActive != false } }
+                val facts = withContext(quiet) { val mine = coroutineContext[Job]; if (Runtime.getRuntime().maxMemory() < 320_000_000) System.gc(); FilmList.match(GZIPInputStream(gz.inputStream(), 64 * 1024), lib.movies, b) { mine?.isActive != false } }
                 if (facts.isEmpty()) return@launch
                 b.list(facts); news(); Bench.mark("films matched=${facts.size} of ${lib.movies.size}"); Bench.heap("films")
                 withContext(quiet) { FactBook.write(listed(f), facts) }
